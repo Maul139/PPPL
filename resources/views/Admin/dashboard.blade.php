@@ -13,8 +13,10 @@
           isEdit: false,
           formUrl: '{{ route('admin.menu.store') }}',
           nama: '',
+          nama_kantin: '',
           kategori: 'makanan',
           kalori: '',
+          nilai_gizi: '',
           harga: '',
           deskripsi: ''
       }">
@@ -32,7 +34,7 @@
                 <button @click="
                             isEdit = false;
                             formUrl = '{{ route('admin.menu.store') }}';
-                            nama = ''; kategori = 'makanan'; kalori = ''; harga = ''; deskripsi = '';
+                            nama = ''; nama_kantin = ''; kategori = 'makanan'; kalori = ''; nilai_gizi = ''; harga = ''; deskripsi = '';
                             openModal = true;"
                         class="bg-emerald-800 hover:bg-emerald-900 text-white px-4 py-2 rounded-xl text-xs font-semibold transition shadow-sm">
                     + Tambah Menu Kantin
@@ -48,8 +50,16 @@
         </div>
 
         @if(session('success'))
-            <div class="bg-emerald-100 border border-emerald-400 text-emerald-700 px-4 py-3 rounded-xl text-xs">
+            <div class="bg-emerald-100 border border-emerald-400 text-emerald-700 px-4 py-3 rounded-xl text-xs font-medium">
                 {{ session('success') }}
+            </div>
+        @endif
+
+        @if($errors->any())
+            <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-xl text-xs space-y-1">
+                @foreach($errors->all() as $error)
+                    <p>• {{ $error }}</p>
+                @endforeach
             </div>
         @endif
 
@@ -118,37 +128,65 @@
                 <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="bg-emerald-50 text-emerald-900 text-xs font-semibold uppercase border-b border-emerald-100">
-                            <th class="p-3">Nama Menu</th>
+                            <th class="p-3">Menu & Stan Kantin</th>
                             <th class="p-3">Kategori</th>
-                            <th class="p-3">Kalori (kKal)</th>
+                            <th class="p-3">Kalori & Nilai Gizi</th>
                             <th class="p-3">Harga (Rp)</th>
-                            <th class="p-3">Deskripsi</th>
+                            <th class="p-3">Status Verifikasi</th>
                             <th class="p-3 text-center">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100 text-xs text-gray-700">
                         @forelse($menus as $menu)
                             <tr class="hover:bg-gray-50 transition">
-                                <td class="p-3 font-semibold text-gray-800">{{ $menu->nama_menu }}</td>
+                                <td class="p-3">
+                                    <p class="font-semibold text-gray-800">{{ $menu->nama_menu }}</p>
+                                    <p class="text-[11px] text-emerald-700 font-medium">{{ $menu->nama_kantin ?? 'Kantin Kampus ITS' }}</p>
+                                    @if($menu->deskripsi)
+                                        <p class="text-[11px] text-gray-400 max-w-xs truncate mt-0.5">{{ $menu->deskripsi }}</p>
+                                    @endif
+                                </td>
                                 <td class="p-3">
                                     <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold
                                         {{ $menu->kategori == 'makanan' ? 'bg-blue-100 text-blue-700' : ($menu->kategori == 'minuman' ? 'bg-amber-100 text-amber-700' : 'bg-purple-100 text-purple-700') }}">
                                         {{ ucfirst($menu->kategori) }}
                                     </span>
                                 </td>
-                                <td class="p-3 font-medium">{{ $menu->kalori }} kKal</td>
+                                <td class="p-3">
+                                    <p class="font-semibold text-gray-800">{{ $menu->kalori }} kKal</p>
+                                    <p class="text-[11px] text-gray-500 max-w-[180px] truncate">{{ $menu->nilai_gizi ?? '-' }}</p>
+                                </td>
                                 <td class="p-3 font-medium">Rp {{ number_format($menu->harga, 0, ',', '.') }}</td>
-                                <td class="p-3 text-gray-500 max-w-xs truncate">{{ $menu->deskripsi ?? '-' }}</td>
+                                <td class="p-3">
+                                    @php
+                                        $status = $menu->status_verifikasi ?? 'Menunggu Verifikasi';
+                                        $badgeClass = match($status) {
+                                            'Terverifikasi' => 'bg-emerald-100 text-emerald-700',
+                                            'Ditolak'       => 'bg-red-100 text-red-700',
+                                            default         => 'bg-amber-100 text-amber-700',
+                                        };
+                                    @endphp
+                                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold {{ $badgeClass }}">
+                                        {{ $status }}
+                                    </span>
+                                    @if($menu->ulasan_gizi)
+                                        <p class="text-[10px] text-gray-500 mt-1 max-w-[180px] truncate" title="{{ $menu->ulasan_gizi }}">
+                                            Catatan: {{ $menu->ulasan_gizi }}
+                                        </p>
+                                    @endif
+                                </td>
                                 <td class="p-3 text-center">
                                     <div class="flex items-center justify-center gap-2">
                                         <button @click="
                                                     isEdit = true;
                                                     formUrl = '/admin/menu/update/{{ $menu->id }}';
-                                                    nama = '{{ $menu->nama_menu }}';
-                                                    kategori = '{{ $menu->kategori }}';
-                                                    kalori = '{{ $menu->kalori }}';
-                                                    harga = '{{ $menu->harga }}';
-                                                    deskripsi = '{{ $menu->deskripsi }}';
+                                                    nama = {{ Js::from($menu->nama_menu) }};
+                                                    nama_kantin = {{ Js::from($menu->nama_kantin ?? '') }};
+                                                    kategori = {{ Js::from($menu->kategori) }};
+                                                    kalori = {{ Js::from($menu->kalori) }};
+                                                    nilai_gizi = {{ Js::from($menu->nilai_gizi ?? '') }};
+                                                    harga = {{ Js::from($menu->harga) }};
+                                                    deskripsi = {{ Js::from($menu->deskripsi ?? '') }};
                                                     openModal = true;"
                                                 class="bg-amber-500 hover:bg-amber-600 text-white px-2.5 py-1 rounded-lg text-[10px] font-semibold transition">
                                             Edit
@@ -176,7 +214,7 @@
 
         <!-- Modal Form (Tambah / Edit) -->
         <div x-show="openModal" class="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center p-4 z-50" x-cloak>
-            <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl" @click.outside="openModal = false">
+            <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl max-h-[90vh] overflow-y-auto" @click.outside="openModal = false">
                 <h3 class="text-base font-bold text-emerald-900 mb-4" x-text="isEdit ? 'Edit Menu Kantin' : 'Tambah Menu Kantin Baru'"></h3>
 
                 <form :action="formUrl" method="POST" class="space-y-3">
@@ -188,6 +226,11 @@
                     <div>
                         <label class="block text-xs font-semibold text-gray-700 mb-1">Nama Menu</label>
                         <input type="text" name="nama_menu" x-model="nama" placeholder="Contoh: Nasi Bakar Ayam" class="w-full bg-gray-100 rounded-xl p-3 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-600" required>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Nama Stan / Pihak Kantin</label>
+                        <input type="text" name="nama_kantin" x-model="nama_kantin" placeholder="Contoh: Kantin Pusat / Kantin Teknik" class="w-full bg-gray-100 rounded-xl p-3 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-600">
                     </div>
 
                     <div>
@@ -208,6 +251,11 @@
                             <label class="block text-xs font-semibold text-gray-700 mb-1">Harga (Rp)</label>
                             <input type="number" name="harga" x-model="harga" placeholder="15000" class="w-full bg-gray-100 rounded-xl p-3 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-600" required>
                         </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Detail Nilai Gizi</label>
+                        <input type="text" name="nilai_gizi" x-model="nilai_gizi" placeholder="Contoh: Protein 24g, Karbo 45g, Lemak 10g" class="w-full bg-gray-100 rounded-xl p-3 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-600">
                     </div>
 
                     <div>

@@ -34,17 +34,21 @@ class AuthController extends Controller
         if (Auth::attempt($credentials)) {
             $request->session()->regenerate();
 
+            $request->session()->forget('url.intended');
+
             $user = Auth::user();
 
+            $role = trim($user->role ?? '');
             if ($user->role === 'mahasiswa') {
                 return redirect()->route('kesehatan.index');
             } elseif ($user->role === 'ahli_gizi') {
-                return redirect()->intended('/gizi/dashboard');
+                return redirect()->route('gizi.dashboard');
             } elseif ($user->role === 'admin') {
-                return redirect()->intended('/admin/dashboard');
+                return redirect()->route('admin.dashboard');
             }
 
-            return redirect('/');
+
+            return redirect()->route('landing');
         }
 
         return back()->withErrors([
@@ -66,15 +70,20 @@ class AuthController extends Controller
             'email'    => $request->email,
             'password' => Hash::make($request->password),
             'role'     => $request->role,
+            'peran' => ucwords(str_replace('_', ' ', $request->role)),
         ]);
 
         Auth::login($user);
 
         if ($user->role === 'mahasiswa') {
             return redirect()->route('biodata.create');
+        } elseif ($user->role === 'ahli_gizi') {
+            return redirect()->route('gizi.dashboard');
+        } elseif ($user->role === 'admin') {
+            return redirect()->route('admin.dashboard');
         }
 
-        return redirect()->intended('/gizi/dashboard');
+        return redirect()->route('landing');
     }
 
     public function logout(Request $request)
