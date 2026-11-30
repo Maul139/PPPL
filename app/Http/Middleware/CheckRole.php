@@ -13,10 +13,12 @@ class CheckRole
     {
         // Pastikan user sudah login
         if (!Auth::check()) {
-            return redirect()->route('login');
+            return redirect()->route('landing');
         }
 
         $user = Auth::user();
+
+        $role = trim($user->role ?? '');
 
         // Jika role user tidak ada dalam daftar role yang diizinkan
         if (!in_array($user->role, $roles)) {

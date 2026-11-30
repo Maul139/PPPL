@@ -3,92 +3,102 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NutriCare - Katalog Menu Kantin</title>
+    <title>Menu Sehat Kantin - NutriCare</title>
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-gray-100 p-4 sm:p-6 min-h-screen">
-    <div class="max-w-5xl mx-auto space-y-6">
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+    <nav class="bg-emerald-900 text-white px-6 py-4 flex items-center justify-between shadow">
+        <div class="font-extrabold text-lg">NutriCare</div>
+        <div class="flex items-center gap-4 text-xs font-semibold">
+            <a href="{{ route('kesehatan.index') }}" class="hover:underline">Dashboard & Riwayat</a>
+            <a href="{{ route('kesehatan.kantin') }}" class="bg-emerald-700 px-3 py-1.5 rounded-lg">Menu Sehat Kantin</a>
+            <form action="{{ route('logout') }}" method="POST">
+                @csrf
+                <button type="submit" class="bg-rose-600 hover:bg-rose-700 px-3 py-1.5 rounded-lg">Logout</button>
+            </form>
+        </div>
+    </nav>
 
-        <!-- Navigation Header -->
-        <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
-            <div>
-                <h1 class="text-2xl font-bold text-emerald-800">Katalog Menu Kantin Campus</h1>
-                <p class="text-gray-500 text-xs mt-0.5">Pilih menu sehat sesuai rekomendasi Ahli Gizi & kebutuhan kalorimu</p>
-            </div>
-
-            <div class="flex items-center gap-2 flex-wrap">
-                <a href="{{ route('kesehatan.index') }}" class="bg-gray-200 hover:bg-gray-300 text-gray-700 px-3.5 py-2 rounded-xl text-xs font-semibold transition">
-                    ← Riwayat Saya
-                </a>
-
-                
-
-                <a href="{{ route('kesehatan.create') }}" class="bg-emerald-800 hover:bg-emerald-900 text-white px-3.5 py-2 rounded-xl text-xs font-semibold transition">
-                    + Input Data
-                </a>
-                <form action="{{ route('logout') }}" method="POST">
-                    @csrf
-                    <button type="submit" class="bg-red-500 hover:bg-red-600 text-white px-3.5 py-2 rounded-xl text-xs font-semibold transition">
-                        Logout
-                    </button>
-                </form>
-            </div>
+    <main class="max-w-6xl mx-auto p-6 space-y-6">
+        <div>
+            <h1 class="text-xl font-extrabold text-slate-900">Menu Sehat Kantin Terverifikasi</h1>
+            <p class="text-xs text-slate-500 mt-1">Daftar menu kantin kampus yang telah diperiksa dan direkomendasikan oleh Ahli Gizi NutriCare.</p>
         </div>
 
-        <!-- Filter Bar -->
-        <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between gap-2 overflow-x-auto">
-            <span class="text-xs font-bold text-gray-700 uppercase tracking-wider pl-2">Filter:</span>
-            <div class="flex gap-2">
-                <a href="{{ route('kesehatan.kantin') }}"
-                   class="px-4 py-1.5 rounded-xl text-xs font-semibold border transition {{ !request('kategori') ? 'bg-emerald-800 text-white border-emerald-800' : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100' }}">
-                    Semua
-                </a>
-                <a href="{{ route('kesehatan.kantin', ['kategori' => 'makanan']) }}"
-                   class="px-4 py-1.5 rounded-xl text-xs font-semibold border transition {{ request('kategori') == 'makanan' ? 'bg-emerald-800 text-white border-emerald-800' : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100' }}">
-                    Makanan
-                </a>
-                <a href="{{ route('kesehatan.kantin', ['kategori' => 'minuman']) }}"
-                   class="px-4 py-1.5 rounded-xl text-xs font-semibold border transition {{ request('kategori') == 'minuman' ? 'bg-emerald-800 text-white border-emerald-800' : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100' }}">
-                    Minuman
-                </a>
-                <a href="{{ route('kesehatan.kantin', ['kategori' => 'camilan']) }}"
-                   class="px-4 py-1.5 rounded-xl text-xs font-semibold border transition {{ request('kategori') == 'camilan' ? 'bg-emerald-800 text-white border-emerald-800' : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100' }}">
-                    Camilan
-                </a>
-            </div>
-        </div>
-
-        <!-- Grid Menu Cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             @forelse($menus as $menu)
-                <div class="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex flex-col justify-between hover:shadow-md transition">
-                    <div>
-                        <div class="flex justify-between items-start mb-2">
-                            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider
-                                {{ $menu->kategori == 'makanan' ? 'bg-blue-100 text-blue-700' : ($menu->kategori == 'minuman' ? 'bg-amber-100 text-amber-700' : 'bg-purple-100 text-purple-700') }}">
-                                {{ $menu->kategori }}
+                @php
+                    $teksMenu = strtolower($menu->nama_menu . ' ' . ($menu->deskripsi ?? '') . ' ' . ($menu->nilai_gizi ?? ''));
+                    $kenaAlergi = collect($userAlergi)->first(fn($a) => $a !== '' && str_contains($teksMenu, $a));
+                @endphp
+
+                <div class="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm flex flex-col justify-between space-y-4">
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="bg-emerald-100 text-emerald-800 text-[10px] font-extrabold px-2.5 py-1 rounded-full">
+                                ✓ Terverifikasi Ahli Gizi
                             </span>
-                            <span class="text-xs font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-100">
-                                🔥 {{ $menu->kalori }} kKal
+                            <span class="text-[11px] font-semibold text-slate-400">
+                                {{ $menu->nama_kantin ?? 'Kantin Kampus' }}
                             </span>
                         </div>
 
-                        <h3 class="text-base font-bold text-gray-800 mt-1">{{ $menu->nama_menu }}</h3>
-                        <p class="text-xs text-gray-500 mt-1 line-clamp-2">{{ $menu->deskripsi ?? 'Tidak ada deskripsi komposisi.' }}</p>
+                        <div>
+                            <h2 class="text-base font-extrabold text-slate-900">{{ $menu->nama_menu }}</h2>
+                            <p class="text-xs text-slate-500">{{ $menu->lokasi_kantin ?? 'Lingkungan Kampus ITS' }}</p>
+                        </div>
+
+                        @if($kenaAlergi)
+                            <div class="bg-rose-50 border border-rose-200 text-rose-700 px-3 py-2 rounded-xl text-[11px] font-bold">
+                                ⚠️ Perhatian: Mengandung bahan terkait alergi kamu ({{ ucfirst($kenaAlergi) }}).
+                            </div>
+                        @endif
+
+                        <!-- Kotak Kategori, Kalori & Nilai Gizi -->
+                        <div class="bg-slate-50 p-3 rounded-2xl border border-slate-100 text-xs space-y-1.5">
+                            <div class="flex items-center justify-between">
+                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-100 text-amber-800">
+                                    {{ ucfirst($menu->kategori ?? 'makanan') }}
+                                </span>
+                                <span class="font-extrabold text-emerald-700">
+                                    🔥 {{ $menu->kalori ?? 0 }} kkal
+                                </span>
+                            </div>
+                            <p class="text-slate-600 pt-1">
+                                <span class="font-bold text-slate-700">Nilai Gizi:</span> {{ $menu->nilai_gizi ?? '-' }}
+                            </p>
+                            @if($menu->deskripsi)
+                                <p class="text-slate-500 text-[11px]">{{ $menu->deskripsi }}</p>
+                            @endif
+                        </div>
+
+                        <div class="bg-emerald-50/70 p-3 rounded-2xl border border-emerald-100 text-xs">
+                            <span class="block text-[10px] font-bold uppercase text-emerald-700">Ulasan Ahli Gizi</span>
+                            <p class="text-slate-700 mt-0.5 italic">
+                                {{ $menu->ulasan_gizi ?: 'Belum ada ulasan dari ahli gizi.' }}
+                            </p>
+                        </div>
                     </div>
 
-                    <div class="mt-4 pt-3 border-t border-gray-100 flex justify-between items-center">
-                        <span class="text-xs text-gray-400 font-medium">Harga</span>
-                        <span class="text-sm font-extrabold text-gray-900">Rp {{ number_format($menu->harga, 0, ',', '.') }}</span>
+                    <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
+                        <div>
+                            <span class="text-[10px] text-slate-400 block">Estimasi Harga</span>
+                            <span class="text-sm font-extrabold text-emerald-800">Rp {{ number_format($menu->harga, 0, ',', '.') }}</span>
+                        </div>
+                        @if($menu->tanggal_verifikasi)
+                            <span class="text-[10px] text-slate-400">
+                                Verifikasi: {{ \Carbon\Carbon::parse($menu->tanggal_verifikasi)->format('d M Y') }}
+                            </span>
+                        @endif
                     </div>
                 </div>
             @empty
-                <div class="col-span-full bg-white p-12 rounded-2xl text-center border border-gray-100">
-                    <p class="text-sm text-gray-400 font-medium">Belum ada menu kantin yang sesuai dengan kategori ini.</p>
+                <div class="col-span-full bg-white p-10 rounded-3xl border border-slate-200 text-center space-y-2">
+                    <p class="text-sm font-extrabold text-slate-700">Menu Kantin Belum Tersedia</p>
+                    <p class="text-xs text-slate-500">Belum ada menu kantin yang diverifikasi oleh Ahli Gizi saat ini.</p>
                 </div>
             @endforelse
         </div>
-
-    </div>
+    </main>
 </body>
 </html>

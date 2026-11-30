@@ -54,6 +54,9 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware(['role:ahli_gizi'])->group(function () {
         Route::get('/gizi/dashboard', [GiziController::class, 'index'])->name('gizi.dashboard');
         Route::post('/gizi/rekomendasi/{id}', [GiziController::class, 'storeRekomendasi'])->name('gizi.rekomendasi.store');
+
+        Route::get('/gizi/menu-kantin', [GiziController::class, 'menuKantin'])->name('gizi.menu.index');
+        Route::patch('/gizi/menu-kantin/{id}/verifikasi', [GiziController::class, 'verifikasiMenu'])->name('gizi.menu.verifikasi');
     });
 
     // Route khusus Admin
