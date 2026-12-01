@@ -11,8 +11,10 @@ class DataKesehatan extends Model
 
     protected $fillable = [
         'user_id',
+        'jenis_catatan',
         'ttl',
         'umur',
+        'gender',
         'tinggi_badan',
         'berat_badan',
         'alergi',
@@ -24,6 +26,15 @@ class DataKesehatan extends Model
         'anggaran_makan',
         'tanggal_input',
     ];
+
+    public function isBiodata(): bool
+    {
+        if ($this->jenis_catatan !== null) {
+            return $this->jenis_catatan === 'biodata';
+        }
+
+        return $this->ttl !== null || $this->umur !== null || $this->riwayat_penyakit !== null || $this->gender !== null;
+    }
 
     public function getImtAttribute()
     {

@@ -13,13 +13,13 @@ class MenuKantin extends Model
 
     protected $fillable = [
         'nama_menu',
-        'nama_kantin',
-        'lokasi_kantin',
         'kategori',
-        'nilai_gizi',
         'kalori',
         'harga',
         'deskripsi',
+        'nama_kantin',
+        'lokasi_kantin',
+        'nilai_gizi',
         'status_verifikasi',
         'tanggal_verifikasi',
         'ulasan_gizi',

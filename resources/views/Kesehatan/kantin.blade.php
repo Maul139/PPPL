@@ -12,6 +12,7 @@
         <div class="flex items-center gap-4 text-xs font-semibold">
             <a href="{{ route('kesehatan.index') }}" class="hover:underline">Dashboard & Riwayat</a>
             <a href="{{ route('kesehatan.kantin') }}" class="bg-emerald-700 px-3 py-1.5 rounded-lg">Menu Sehat Kantin</a>
+            <a href="{{ route('kesehatan.create') }}" class="hover:underline">+ Input Data</a>
             <form action="{{ route('logout') }}" method="POST">
                 @csrf
                 <button type="submit" class="bg-rose-600 hover:bg-rose-700 px-3 py-1.5 rounded-lg">Logout</button>
@@ -23,6 +24,15 @@
         <div>
             <h1 class="text-xl font-extrabold text-slate-900">Menu Sehat Kantin Terverifikasi</h1>
             <p class="text-xs text-slate-500 mt-1">Daftar menu kantin kampus yang telah diperiksa dan direkomendasikan oleh Ahli Gizi NutriCare.</p>
+        </div>
+
+        <div class="flex gap-2 overflow-x-auto">
+            @foreach(['' => 'Semua', 'makanan' => 'Makanan', 'minuman' => 'Minuman', 'camilan' => 'Camilan'] as $nilai => $label)
+                <a href="{{ route('kesehatan.kantin', $nilai ? ['kategori' => $nilai] : []) }}"
+                   class="px-4 py-1.5 rounded-xl text-xs font-semibold border {{ request('kategori', '') == $nilai ? 'bg-emerald-800 text-white border-emerald-800' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100' }}">
+                    {{ $label }}
+                </a>
+            @endforeach
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">

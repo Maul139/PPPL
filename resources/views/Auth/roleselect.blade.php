@@ -57,6 +57,15 @@
                 </div>
                 <span class="text-slate-400 group-hover:text-brand-700 text-sm transition-transform group-hover:translate-x-1">→</span>
             </a>
+
+            <a href="{{ route('login.role', ['role' => 'admin']) }}"
+               class="group flex items-center justify-between w-full p-4 bg-slate-50 hover:bg-brand-50 border border-slate-200/80 hover:border-brand-300 rounded-2xl text-left transition-all duration-200">
+                <div>
+                    <h3 class="text-xs font-extrabold text-slate-900 group-hover:text-brand-800">Sebagai Admin</h3>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Kelola menu kantin & pantau pengguna</p>
+                </div>
+                <span class="text-slate-400 group-hover:text-brand-700 text-sm transition-transform group-hover:translate-x-1">→</span>
+            </a>
         </div>
 
         <div class="mt-8 pt-6 border-t border-slate-100">

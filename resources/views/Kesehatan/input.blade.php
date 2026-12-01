@@ -37,6 +37,27 @@
             @csrf
 
             <div class="space-y-3 text-left mb-6">
+                <label class="block text-xs font-semibold text-gray-500">
+                    Umur (opsional)
+                    <input type="number" name="umur" min="0" step="1" value="{{ old('umur') }}"
+                           class="mt-1 block w-full appearance-none rounded-lg border p-2 text-sm">
+                </label>
+                <fieldset aria-label="Jenis kelamin">
+                    <div class="grid grid-cols-2 gap-2">
+                        @foreach(['laki_laki' => 'Laki-laki', 'perempuan' => 'Perempuan'] as $value => $label)
+                            <label class="cursor-pointer">
+                                <input type="radio" name="gender" value="{{ $value }}" class="peer sr-only"
+                                       @checked(old('gender') === $value)>
+                                <span class="block w-full rounded-lg border border-slate-300 p-2 text-center text-sm font-medium text-slate-800 peer-checked:border-emerald-700 peer-checked:bg-emerald-100 peer-checked:text-emerald-800 peer-checked:ring-1 peer-checked:ring-inset peer-checked:ring-emerald-700 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-500">
+                                    {{ $label }}
+                                </span>
+                            </label>
+                        @endforeach
+                    </div>
+                    @error('gender')
+                        <span role="alert" class="text-sm text-red-700">{{ $message }}</span>
+                    @enderror
+                </fieldset>
                 <div>
                     <label class="block text-xs font-semibold text-gray-500 mb-1">Tinggi Badan (cm)</label>
                     <input type="number" step="0.1" name="tinggi_badan" class="w-full border rounded-lg p-2 text-sm" placeholder="170" required>
@@ -52,6 +73,14 @@
                 <div>
                     <label class="block text-xs font-semibold text-gray-500 mb-1">Gaya Hidup (Opsional)</label>
                     <input type="text" name="gaya_hidup" class="w-full border rounded-lg p-2 text-sm" placeholder="Sedang, Aktif, Jarang Olahraga">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-500 mb-1">Preferensi Makanan (Opsional, pisahkan koma)</label>
+                    <input type="text" name="preferensi_makanan" value="{{ old('preferensi_makanan') }}" class="w-full border rounded-lg p-2 text-sm" placeholder="Ayam, Sayur">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-500 mb-1">Anggaran Makan per Hari (Rp, opsional)</label>
+                    <input type="number" name="anggaran_makan" min="0" value="{{ old('anggaran_makan') }}" class="w-full border rounded-lg p-2 text-sm" placeholder="40000">
                 </div>
             </div>
 

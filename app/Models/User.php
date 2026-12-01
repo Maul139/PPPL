@@ -31,6 +31,13 @@ class User extends Authenticatable
      *
      * @var list<string>
      */
+    public function bolehMasuk(): bool
+    {
+        // Kosong = nilai default database (aktif dan terverifikasi)
+        return ($this->status_akun ?? 'Aktif') === 'Aktif'
+            && ($this->status_verifikasi ?? 'Terverifikasi') === 'Terverifikasi';
+    }
+
     protected $hidden = [
         'password',
         'remember_token',

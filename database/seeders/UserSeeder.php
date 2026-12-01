@@ -30,6 +30,7 @@ class UserSeeder extends Seeder
             'name' => 'Admin Kantin Test',
             'password' => Hash::make('password123'),
             'role' => 'admin',
+            'peran' => 'Admin',
         ]);
     }
 }
