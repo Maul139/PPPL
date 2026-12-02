@@ -13,12 +13,18 @@ class CheckRole
     {
         // Pastikan user sudah login
         if (!Auth::check()) {
-            return redirect()->route('landing');
+            return redirect()->route('login');
         }
 
         $user = Auth::user();
 
-        $role = trim($user->role ?? '');
+        // Akun yang dinonaktifkan saat sedang login langsung dikeluarkan
+        if (! $user->bolehMasuk()) {
+            Auth::logout();
+            $request->session()->invalidate();
+
+            return redirect()->route('login');
+        }
 
         // Jika role user tidak ada dalam daftar role yang diizinkan
         if (!in_array($user->role, $roles)) {
@@ -27,6 +33,8 @@ class CheckRole
                 return redirect()->route('kesehatan.index');
             } elseif ($user->role === 'ahli_gizi') {
                 return redirect()->route('gizi.dashboard');
+            } elseif ($user->role === 'kantin') {
+                return redirect()->route('kantin.dashboard');
             } elseif ($user->role === 'admin') {
                 return redirect()->route('admin.dashboard');
             }

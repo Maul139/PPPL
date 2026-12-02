@@ -60,6 +60,11 @@
                     🥗 Kantin Campus
                 </a>
 
+                <a href="{{ route('kesehatan.rekomendasi') }}" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-xs font-bold transition">Rekomendasi</a>
+                <a href="{{ route('konsultasi.index') }}" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-xs font-bold transition">Konsultasi</a>
+                <a href="{{ route('edukasi.index') }}" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-xs font-bold transition">Edukasi</a>
+                <a href="{{ route('notifikasi.index') }}" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-xs font-bold transition">Pengingat</a>
+
                 <a href="{{ route('kesehatan.create') }}"
                    class="inline-flex items-center gap-1.5 bg-gradient-to-r from-brand-800 to-brand-700 hover:from-brand-900 hover:to-brand-800 text-white px-4 py-2.5 rounded-xl text-xs font-bold transition shadow-md shadow-brand-800/20">
                     + Input Data
@@ -79,6 +84,21 @@
                 <span>✅</span> {{ session('success') }}
             </div>
         @endif
+
+        @if($pengingat)
+            <div class="bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3 rounded-2xl text-xs space-y-1">
+                @foreach($pengingat as $pesan)
+                    <p>🔔 {{ $pesan }}</p>
+                @endforeach
+            </div>
+        @endif
+
+        <form method="GET" class="flex flex-wrap items-end gap-2 text-xs">
+            <label class="font-semibold">Grafik dari<input type="date" name="dari" value="{{ request('dari') }}" class="block border rounded-lg p-2"></label>
+            <label class="font-semibold">Sampai<input type="date" name="sampai" value="{{ request('sampai') }}" class="block border rounded-lg p-2"></label>
+            <button class="bg-emerald-800 text-white px-4 py-2 rounded-lg font-bold">Terapkan</button>
+            <a href="{{ route('kesehatan.index') }}" class="px-2 py-2 underline">Reset</a>
+        </form>
 
         <!-- Quick Summary Cards -->
         @if(count($riwayatData) > 0)
@@ -160,6 +180,7 @@
                             <th class="p-3.5">IMT</th>
                             <th class="p-3.5">Status</th>
                             <th class="p-3.5">Evaluasi Ahli Gizi</th>
+                            <th class="p-3.5">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
@@ -191,10 +212,21 @@
                                         <span class="text-slate-400 italic">Menunggu evaluasi Ahli Gizi...</span>
                                     @endif
                                 </td>
+                                <td class="p-3.5">
+                                    <div class="flex gap-3">
+                                        <a class="font-semibold text-emerald-700" href="{{ route('kesehatan.edit', $item) }}">Edit</a>
+                                        <form method="POST" action="{{ route('kesehatan.destroy', $item) }}"
+                                              onsubmit="return confirm('Hapus catatan kesehatan ini beserta evaluasi ahli gizi jika ada?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button class="font-semibold text-red-700">Hapus</button>
+                                        </form>
+                                    </div>
+                                </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="p-8 text-center text-slate-400">Belum ada riwayat kesehatan. Klik "+ Input Data" untuk memulai.</td>
+                                <td colspan="7" class="p-8 text-center text-slate-400">Belum ada riwayat kesehatan. Klik "+ Input Data" untuk memulai.</td>
                             </tr>
                         @endforelse
                     </tbody>

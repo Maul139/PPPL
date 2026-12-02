@@ -6,11 +6,27 @@ use Illuminate\Http\Request;
 use App\Models\User;
 use App\Models\MenuKantin;
 use App\Models\DataKesehatan;
+use App\Models\LogAudit;
+use App\Models\SesiKonsultasi;
 
 class AdminController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $periode = $request->validate([
+            'dari' => 'nullable|date',
+            'sampai' => 'nullable|date|after_or_equal:dari',
+        ]);
+        $dari = $periode['dari'] ?? now()->subDays(30)->toDateString();
+        $sampai = $periode['sampai'] ?? now()->toDateString();
+
+        $statistik = [
+            'Pengguna aktif' => LogAudit::whereDate('waktu', '>=', $dari)->whereDate('waktu', '<=', $sampai)->distinct()->count('user_id'),
+            'Sesi konsultasi' => SesiKonsultasi::whereDate('tanggal', '>=', $dari)->whereDate('tanggal', '<=', $sampai)->count(),
+            'Mahasiswa sudah isi data' => User::where('role', 'mahasiswa')->whereIn('id', DataKesehatan::select('user_id'))->count(),
+            'Mahasiswa belum isi data' => User::where('role', 'mahasiswa')->whereNotIn('id', DataKesehatan::select('user_id'))->count(),
+        ];
+
         // 1. Data Ringkasan Statistik
         $totalMahasiswa = User::where('role', 'mahasiswa')->count();$totalGizi      = User::where('role', 'ahli_gizi')->count();
         $totalMenu      = MenuKantin::count();$totalKesehatan = DataKesehatan::count();
@@ -18,43 +34,50 @@ class AdminController extends Controller
         // 2. Data Pengguna / Log Audit Terbaru
         $recentUsers = User::orderBy('created_at', 'desc')->take(5)->get();
 
-        // 3. Data Menu Kantin
-        $menus = MenuKantin::orderBy('created_at', 'desc')->get();
-
-        return view('admin.dashboard', compact(
+        return view('Admin.dashboard', compact(
             'totalMahasiswa',
             'totalGizi',
             'totalMenu',
             'totalKesehatan',
             'recentUsers',
-            'menus'
+            'statistik',
+            'dari',
+            'sampai'
         ));
+    }
+
+    public function log()
+    {
+        $logs = LogAudit::with('user')->orderByDesc('waktu')->orderByDesc('id')->paginate(30);
+
+        return view('Admin.log', compact('logs'));
+    }
+
+    public function menu()
+    {
+        $menus = MenuKantin::orderBy('created_at', 'desc')->get();
+
+        return view('Admin.menu', compact('menus'));
     }
 
     public function store(Request $request)
     {
         $validated = $request->validate([
-        'nama_menu'     => 'required|string|max:255',
-        'kategori'      => 'required|in:makanan,minuman,camilan',
-        'kalori'        => 'required|numeric|min:0',
-        'harga'         => 'required|numeric|min:0',
-        'nama_kantin'   => 'nullable|string|max:100',
-        'lokasi_kantin' => 'nullable|string|max:150',
-        'nilai_gizi'    => 'nullable|string|max:255',
-        'deskripsi'     => 'nullable|string',
-    ]);
+            'nama_menu' => 'required|string|max:255',
+            'kategori'  => 'required|in:makanan,minuman,camilan',
+            'kalori'    => 'required|integer|min:0|max:2147483647',
+            'harga'     => 'required|integer|min:0|max:2147483647',
+            'deskripsi' => 'nullable|string',
+            'nama_kantin'   => 'nullable|string|max:100',
+            'lokasi_kantin' => 'nullable|string|max:150',
+            'nilai_gizi'    => 'nullable|string|max:255',
+        ]);
 
-        MenuKantin::create([
-        'nama_menu'         => $validated['nama_menu'],
-        'kategori'          => $validated['kategori'],
-        'kalori'            => $validated['kalori'],
-        'harga'             => $validated['harga'],
-        'nama_kantin'       => $validated['nama_kantin'] ?? 'Kantin Kampus ITS',
-        'lokasi_kantin'     => $validated['lokasi_kantin'] ?? 'Kampus ITS Sukolilo',
-        'nilai_gizi'        => $validated['nilai_gizi'] ?? ($validated['kalori'] . ' kkal'),
-        'deskripsi'         => $validated['deskripsi'] ?? null,
-        'status_verifikasi' => 'Menunggu Verifikasi',
-    ]);
+        $validated['nama_kantin'] ??= 'Kantin Kampus ITS';
+        $validated['lokasi_kantin'] ??= 'Kampus ITS Sukolilo';
+        $validated['nilai_gizi'] ??= $validated['kalori'] . ' kkal';
+
+        MenuKantin::create($validated + ['status_verifikasi' => 'Menunggu Verifikasi']);
 
         return back()->with('success', 'Menu kantin berhasil ditambahkan!');
     }
@@ -62,28 +85,23 @@ class AdminController extends Controller
     public function update(Request $request,$id)
     {
         $validated = $request->validate([
-        'nama_menu'     => 'required|string|max:255',
-        'kategori'      => 'required|in:makanan,minuman,camilan',
-        'kalori'        => 'required|numeric|min:0',
-        'harga'         => 'required|numeric|min:0',
-        'nama_kantin'   => 'nullable|string|max:100',
-        'lokasi_kantin' => 'nullable|string|max:150',
-        'nilai_gizi'    => 'nullable|string|max:255',
-        'deskripsi'     => 'nullable|string',
-    ]);
+            'nama_menu' => 'required|string|max:255',
+            'kategori'  => 'required|in:makanan,minuman,camilan',
+            'kalori'    => 'required|integer|min:0|max:2147483647',
+            'harga'     => 'required|integer|min:0|max:2147483647',
+            'deskripsi' => 'nullable|string',
+            'nama_kantin'   => 'nullable|string|max:100',
+            'lokasi_kantin' => 'nullable|string|max:150',
+            'nilai_gizi'    => 'nullable|string|max:255',
+        ]);
+
         $menu = MenuKantin::findOrFail($id);
-        
-        $menu->update([
-        'nama_menu'         => $validated['nama_menu'],
-        'kategori'          => $validated['kategori'],
-        'kalori'            => $validated['kalori'],
-        'harga'             => $validated['harga'],
-        'nama_kantin'       => $validated['nama_kantin'] ?? $menu->nama_kantin,
-        'lokasi_kantin'     => $validated['lokasi_kantin'] ?? $menu->lokasi_kantin,
-        'nilai_gizi'        => $validated['nilai_gizi'] ?? ($validated['kalori'] . ' kkal'),
-        'deskripsi'         => $validated['deskripsi'] ?? $menu->deskripsi,
-        'status_verifikasi' => 'Menunggu Verifikasi',
-    ]);
+        $validated['nama_kantin'] ??= $menu->nama_kantin;
+        $validated['lokasi_kantin'] ??= $menu->lokasi_kantin;
+        $validated['nilai_gizi'] ??= $validated['kalori'] . ' kkal';
+
+        // Menu yang diubah harus diverifikasi ulang oleh ahli gizi
+        $menu->update($validated + ['status_verifikasi' => 'Menunggu Verifikasi', 'tanggal_verifikasi' => null]);
 
         return back()->with('success', 'Menu kantin berhasil diperbarui!');
     }

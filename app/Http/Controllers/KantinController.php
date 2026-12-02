@@ -1,0 +1,83 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\MenuKantin;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+
+class KantinController extends Controller
+{
+    public function index()
+    {
+        $menus = MenuKantin::orderByDesc('created_at')->get();
+
+        return view('Kantin.dashboard', compact('menus'));
+    }
+
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'nama_menu'     => 'required|string|max:255',
+            'kategori'      => 'required|in:makanan,minuman,camilan',
+            'kalori'        => 'required|numeric|min:0',
+            'harga'         => 'required|numeric|min:0',
+            'nama_kantin'   => 'nullable|string|max:100',
+            'lokasi_kantin' => 'nullable|string|max:150',
+            'nilai_gizi'    => 'nullable|string|max:255',
+            'deskripsi'     => 'nullable|string',
+        ]);
+
+        MenuKantin::create([
+            'nama_menu'         => $validated['nama_menu'],
+            'kategori'          => $validated['kategori'],
+            'kalori'            => $validated['kalori'],
+            'harga'             => $validated['harga'],
+            'nama_kantin'       => $validated['nama_kantin'] ?: (Auth::user()->name ?? 'Kantin Kampus ITS'),
+            'lokasi_kantin'     => $validated['lokasi_kantin'] ?: 'Kampus ITS Sukolilo',
+            'nilai_gizi'        => $validated['nilai_gizi'] ?: ($validated['kalori'] . ' kkal'),
+            'deskripsi'         => $validated['deskripsi'] ?? null,
+            'status_verifikasi' => 'Menunggu Verifikasi',
+        ]);
+
+        return back()->with('success', 'Menu kantin berhasil ditambahkan dan menunggu verifikasi Ahli Gizi.');
+    }
+
+    public function update(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'nama_menu'     => 'required|string|max:255',
+            'kategori'      => 'required|in:makanan,minuman,camilan',
+            'kalori'        => 'required|numeric|min:0',
+            'harga'         => 'required|numeric|min:0',
+            'nama_kantin'   => 'nullable|string|max:100',
+            'lokasi_kantin' => 'nullable|string|max:150',
+            'nilai_gizi'    => 'nullable|string|max:255',
+            'deskripsi'     => 'nullable|string',
+        ]);
+
+        $menu = MenuKantin::findOrFail($id);
+
+        $menu->update([
+            'nama_menu'         => $validated['nama_menu'],
+            'kategori'          => $validated['kategori'],
+            'kalori'            => $validated['kalori'],
+            'harga'             => $validated['harga'],
+            'nama_kantin'       => $validated['nama_kantin'] ?: $menu->nama_kantin,
+            'lokasi_kantin'     => $validated['lokasi_kantin'] ?: $menu->lokasi_kantin,
+            'nilai_gizi'        => $validated['nilai_gizi'] ?: ($validated['kalori'] . ' kkal'),
+            'deskripsi'         => $validated['deskripsi'] ?? $menu->deskripsi,
+            'status_verifikasi' => 'Menunggu Verifikasi',
+        ]);
+
+        return back()->with('success', 'Menu kantin berhasil diperbarui.');
+    }
+
+    public function destroy($id)
+    {
+        $menu = MenuKantin::findOrFail($id);
+        $menu->delete();
+
+        return back()->with('success', 'Menu kantin berhasil dihapus.');
+    }
+}
