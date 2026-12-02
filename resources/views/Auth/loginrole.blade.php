@@ -15,7 +15,7 @@
         </div>
 
         <h2 class="text-center font-bold text-gray-800 mb-6 text-base">
-            {{ ['mahasiswa' => 'Aku Mahasiswa!', 'ahli_gizi' => 'Sebagai Ahli gizi', 'admin' => 'Sebagai Admin'][$role] }}
+            {{ ['mahasiswa' => 'Aku Mahasiswa!', 'ahli_gizi' => 'Sebagai Ahli gizi', 'kantin' => 'Sebagai Pihak Kantin', 'admin' => 'Sebagai Admin'][$role] }}
         </h2>
 
         @if(session('success'))

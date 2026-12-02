@@ -12,14 +12,14 @@ class AuthController extends Controller
 {
     public function showRoleLogin($role)
     {
-        abort_unless(in_array($role, ['mahasiswa', 'ahli_gizi', 'admin'], true), 404);
+        abort_unless(in_array($role, ['mahasiswa', 'ahli_gizi', 'admin', 'kantin'], true), 404);
 
         return view('Auth.loginrole', compact('role'));
     }
 
     public function showRoleRegister($role)
     {
-        abort_unless(in_array($role, ['mahasiswa', 'ahli_gizi'], true), 404);
+        abort_unless(in_array($role, ['mahasiswa', 'ahli_gizi', 'kantin'], true), 404);
 
         return view('Auth.registerrole', compact('role'));
     }
@@ -29,7 +29,7 @@ class AuthController extends Controller
         $credentials = $request->validate([
             'email'    => ['required', 'email'],
             'password' => ['required'],
-            'role' => ['sometimes', 'required', 'in:mahasiswa,ahli_gizi,admin'],
+            'role'     => ['sometimes', 'required', 'in:mahasiswa,ahli_gizi,admin,kantin'],
         ]);
 
         if (Auth::attempt($credentials)) {
@@ -50,6 +50,8 @@ class AuthController extends Controller
                 return redirect()->route('kesehatan.index');
             } elseif ($user->role === 'ahli_gizi') {
                 return redirect()->route('gizi.dashboard');
+            } elseif ($user->role === 'kantin') {
+                return redirect()->route('kantin.dashboard');
             } elseif ($user->role === 'admin') {
                 return redirect()->route('admin.dashboard');
             }
@@ -68,18 +70,24 @@ class AuthController extends Controller
             'name'     => 'required|string|max:255',
             'email'    => 'required|string|email|max:255|unique:users',
             'password' => 'required|string|min:6',
-            'role'     => 'required|in:mahasiswa,ahli_gizi',
+            'role'     => 'required|in:mahasiswa,ahli_gizi,kantin',
         ]);
+
+        $peranMap = [
+            'mahasiswa' => 'Mahasiswa',
+            'ahli_gizi' => 'Ahli Gizi',
+            'kantin'    => 'Pihak Kantin',
+            'admin'     => 'Admin',
+        ];
 
         $user = User::create([
             'name'     => $request->name,
             'email'    => $request->email,
             'password' => Hash::make($request->password),
             'role'     => $request->role,
-            'peran'    => ucwords(str_replace('_', ' ', $request->role)),
+            'peran'    => $peranMap[$request->role] ?? 'Mahasiswa',
         ]);
 
-        // Akun ahli gizi harus diverifikasi admin sebelum bisa dipakai
         if ($user->role === 'ahli_gizi') {
             $user->forceFill(['status_verifikasi' => 'Menunggu Verifikasi'])->save();
 
@@ -88,6 +96,10 @@ class AuthController extends Controller
         }
 
         Auth::login($user);
+
+        if ($user->role === 'kantin') {
+            return redirect()->route('kantin.dashboard');
+        }
 
         return redirect()->route('kesehatan.create');
     }

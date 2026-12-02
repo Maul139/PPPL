@@ -33,6 +33,8 @@ class CheckRole
                 return redirect()->route('kesehatan.index');
             } elseif ($user->role === 'ahli_gizi') {
                 return redirect()->route('gizi.dashboard');
+            } elseif ($user->role === 'kantin') {
+                return redirect()->route('kantin.dashboard');
             } elseif ($user->role === 'admin') {
                 return redirect()->route('admin.dashboard');
             }

@@ -10,8 +10,12 @@
     <nav class="bg-emerald-900 text-white px-6 py-4 flex items-center justify-between shadow">
         <div class="font-extrabold text-lg">NutriCare • Panel Ahli Gizi</div>
         <div class="flex items-center gap-4 text-xs font-semibold">
-            <a href="{{ route('gizi.dashboard') }}" class="hover:underline">Dashboard Mahasiswa</a>
-            <a href="{{ route('gizi.menu.index') }}" class="bg-emerald-700 px-3 py-1.5 rounded-lg">Verifikasi Menu Kantin</a>
+            <a href="{{ Route::has('gizi.dashboard') ? route('gizi.dashboard') : url('/gizi/dashboard') }}" class="hover:underline">
+                Dashboard Mahasiswa
+            </a>
+            <a href="{{ Route::has('gizi.menu.index') ? route('gizi.menu.index') : url('/gizi/menu-kantin') }}" class="bg-emerald-700 px-3 py-1.5 rounded-lg">
+                Verifikasi Menu Kantin
+            </a>
             <form action="{{ route('logout') }}" method="POST">
                 @csrf
                 <button type="submit" class="bg-rose-600 hover:bg-rose-700 px-3 py-1.5 rounded-lg">Logout</button>
@@ -55,7 +59,6 @@
                         </span>
                     </div>
 
-                    <!-- Kotak Kategori, Kalori & Nilai Gizi -->
                     <div class="bg-slate-50 p-3 rounded-2xl border border-slate-100 text-xs space-y-1.5">
                         <div class="flex items-center justify-between">
                             <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-100 text-amber-800">
@@ -76,7 +79,8 @@
                         @endif
                     </div>
 
-                    <form action="{{ route('gizi.menu.verifikasi', $menu->id) }}" method="POST" class="space-y-3">
+                    <form action="{{ Route::has('gizi.menu.verifikasi') ? route('gizi.menu.verifikasi', $menu->id) : url('/gizi/menu-kantin/' . $menu->id . '/verifikasi') }}"
+                          method="POST" class="space-y-3">
                         @csrf
                         @method('PATCH')
 

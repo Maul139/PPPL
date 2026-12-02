@@ -11,7 +11,7 @@ use Illuminate\Validation\Rule;
 
 class AkunController extends Controller
 {
-    private const PERAN = ['mahasiswa' => 'Mahasiswa', 'ahli_gizi' => 'Ahli Gizi', 'admin' => 'Admin'];
+    private const PERAN = ['mahasiswa' => 'Mahasiswa', 'ahli_gizi' => 'Ahli Gizi', 'admin' => 'Admin', 'kantin' => 'Pihak Kantin',];
 
     public function index(Request $request)
     {
@@ -80,7 +80,7 @@ class AkunController extends Controller
         return [
             'name' => 'required|string|max:255',
             'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user)],
-            'role' => 'required|in:mahasiswa,ahli_gizi,admin',
+            'role' => 'required|in:mahasiswa,ahli_gizi,admin,kantin',
         ];
     }
 }

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NutriCare - Sign Up {{ ucfirst($role) }}</title>
+    <title>NutriCare - Sign Up {{ ['mahasiswa' => 'Mahasiswa', 'ahli_gizi' => 'Ahli Gizi', 'kantin' => 'Pihak Kantin'][$role] ?? ucfirst($role) }}</title>
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
@@ -15,7 +15,7 @@
         </div>
 
         <h2 class="text-center font-bold text-gray-800 mb-6 text-base">
-            {{ $role == 'mahasiswa' ? 'Aku Mahasiswa!' : 'Pendaftaran Ahli Gizi' }}
+            {{ ['mahasiswa' => 'Aku Mahasiswa!', 'ahli_gizi' => 'Pendaftaran Ahli Gizi', 'kantin' => 'Pendaftaran Pihak Kantin'][$role] ?? 'Pendaftaran Akun' }}
         </h2>
 
         @if($errors->any())
@@ -29,7 +29,8 @@
             <input type="hidden" name="role" value="{{ $role }}">
 
             <div>
-                <input type="text" name="name" value="{{ old('name') }}" placeholder="{{ $role == 'ahli_gizi' ? 'Nama dengan gelar' : 'Username' }}"
+                <input type="text" name="name" value="{{ old('name') }}"
+                       placeholder="{{ ['mahasiswa' => 'Username', 'ahli_gizi' => 'Nama dengan gelar', 'kantin' => 'Nama Stan / Kantin'][$role] ?? 'Nama Lengkap' }}"
                        class="w-full bg-gray-200 text-gray-700 rounded-xl px-4 py-3 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-600" required>
             </div>
 

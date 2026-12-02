@@ -9,6 +9,7 @@ use App\Http\Controllers\AkunController;
 use App\Http\Controllers\KonsultasiController;
 use App\Http\Controllers\EdukasiController;
 use App\Http\Controllers\NotifikasiController;
+use App\Http\Controllers\KantinController;
 
 /*
 |--------------------------------------------------------------------------
@@ -108,6 +109,12 @@ Route::middleware(['auth', 'catat'])->group(function () {
         Route::delete('/admin/menu/delete/{id}', [AdminController::class, 'destroy'])->name('admin.menu.destroy');
     });
 
-
+    // Route khusus Pihak Kantin
+    Route::middleware(['role:kantin'])->group(function () {
+        Route::get('/kantin/dashboard', [KantinController::class, 'index'])->name('kantin.dashboard');
+        Route::post('/kantin/menu/store', [KantinController::class, 'store'])->name('kantin.menu.store');
+        Route::put('/kantin/menu/update/{id}', [KantinController::class, 'update'])->name('kantin.menu.update');
+        Route::delete('/kantin/menu/delete/{id}', [KantinController::class, 'destroy'])->name('kantin.menu.destroy');
+    });
 
 });
