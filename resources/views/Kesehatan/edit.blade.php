@@ -1,64 +1,103 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Edit Data Kesehatan - NutriCare</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-slate-50 p-4 text-slate-800">
-    <main class="mx-auto max-w-xl rounded-2xl bg-white p-6 shadow-sm">
-        <h1 class="text-xl font-bold text-emerald-800">Edit Data Kesehatan</h1>
-        <p class="mb-5 text-sm text-slate-600">Catatan {{ \Carbon\Carbon::parse($record->tanggal_input)->format('d M Y') }}</p>
+@extends('layouts.app')
+@section('judul', 'Edit Data Kesehatan')
 
-        <form method="POST" action="{{ route('kesehatan.update', $record) }}" class="grid gap-4 sm:grid-cols-2">
-            @csrf
-            @method('PUT')
-            @foreach([
-                'tinggi_badan' => ['Tinggi badan (cm)', 'number', 'any', true],
-                'berat_badan' => ['Berat badan (kg)', 'number', 'any', true],
-                'alergi' => ['Alergi', 'text', null, false],
-                'umur' => ['Umur', 'number', '1', false],
-                'preferensi_makanan' => ['Preferensi makanan', 'text', null, false],
-                'anggaran_makan' => ['Anggaran makan per hari (Rp)', 'number', 'any', false],
-            ] + ($record->isBiodata() ? [
-                'riwayat_penyakit' => ['Riwayat penyakit', 'text', null, false],
-            ] : [
-                'gaya_hidup' => ['Gaya hidup', 'text', null, false],
-            ]) as $field => [$label, $type, $step, $required])
-                <label class="block text-sm font-medium">
-                    {{ $label }}
-                    <input name="{{ $field }}" type="{{ $type }}" value="{{ old($field, $record->{$field}) }}"
-                           @if($step) step="{{ $step }}" min="0" @else maxlength="255" @endif
-                           @required($required) class="mt-1 block w-full rounded-lg border border-slate-300 p-2">
-                    @error($field)
-                        <span role="alert" class="text-red-700">{{ $message }}</span>
-                    @enderror
-                </label>
-            @endforeach
+@section('isi')
+<div class="max-w-lg mx-auto card space-y-5">
+    <div class="flex items-center justify-between gap-2 pb-3 border-b border-stone-200/70">
+        <div>
+            <span class="text-[10px] font-extrabold uppercase tracking-wider" style="color: #305048;">Perbarui Catatan</span>
+            <h2 class="text-sm font-extrabold text-stone-900 mt-0.5">
+                Edit Data Tanggal {{ $data->created_at?->format('d M Y') }}
+            </h2>
+        </div>
+        <a href="{{ route('kesehatan.index') }}" class="text-[11px] font-bold text-stone-500 hover:text-stone-800">
+            ← Kembali
+        </a>
+    </div>
 
-            <fieldset aria-label="Jenis kelamin" class="sm:col-span-2">
-                <div class="grid grid-cols-2 gap-2">
-                    @foreach(['laki_laki' => 'Laki-laki', 'perempuan' => 'Perempuan'] as $value => $label)
-                        <label class="cursor-pointer">
-                            <input type="radio" name="gender" value="{{ $value }}" class="peer sr-only"
-                                   @checked(old('gender', $record->gender) === $value)>
-                            <span class="block w-full rounded-lg border border-slate-300 p-2 text-center text-sm font-medium text-slate-800 peer-checked:border-emerald-700 peer-checked:bg-emerald-100 peer-checked:text-emerald-800 peer-checked:ring-1 peer-checked:ring-inset peer-checked:ring-emerald-700 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-500">
-                                {{ $label }}
-                            </span>
-                        </label>
-                    @endforeach
-                </div>
-                @error('gender')
-                    <span role="alert" class="text-sm text-red-700">{{ $message }}</span>
-                @enderror
-            </fieldset>
+    <form action="{{ route('kesehatan.update', $data->id) }}" method="POST" class="space-y-3">
+        @csrf
+        @method('PUT')
 
-            <div class="flex items-center gap-4 sm:col-span-2">
-                <button class="rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white">Simpan Perubahan</button>
-                <a href="{{ route('kesehatan.index') }}" class="text-sm text-slate-700">Batal</a>
+        {{-- [CATATAN BELAJAR] Berat & tinggi wajib diisi agar IMT otomatis dihitung ulang di Controller --}}
+        <div class="grid grid-cols-2 gap-3">
+            <div>
+                <label class="block text-[11px] font-bold text-stone-600 mb-1">Tinggi Badan (Cm) *</label>
+                <input type="number" step="0.1" name="tinggi_badan" required
+                       value="{{ old('tinggi_badan', $data->tinggi_badan) }}" class="input">
             </div>
-        </form>
-    </main>
-</body>
-</html>
+            <div>
+                <label class="block text-[11px] font-bold text-stone-600 mb-1">Berat Badan (Kg) *</label>
+                <input type="number" step="0.1" name="berat_badan" required
+                       value="{{ old('berat_badan', $data->berat_badan) }}" class="input">
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+                <label class="block text-[11px] font-bold text-stone-600 mb-1">Alergi Makanan</label>
+                <input type="text" name="alergi"
+                       value="{{ old('alergi', $data->alergi) }}"
+                       placeholder="Contoh: udang, kacang" class="input">
+            </div>
+            <div>
+                <label class="block text-[11px] font-bold text-stone-600 mb-1">Riwayat Penyakit</label>
+                <input type="text" name="riwayat_penyakit"
+                       value="{{ old('riwayat_penyakit', $data->riwayat_penyakit) }}"
+                       placeholder="Contoh: Maag / Tidak ada" class="input">
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+                <label class="block text-[11px] font-bold text-stone-600 mb-1">Aktivitas Harian</label>
+                <select name="aktivitas_harian" class="input">
+                    <option value="ringan" {{ old('aktivitas_harian', $data->aktivitas_harian) === 'ringan' ? 'selected' : '' }}>Ringan</option>
+                    <option value="sedang" {{ old('aktivitas_harian', $data->aktivitas_harian) === 'sedang' ? 'selected' : '' }}>Sedang</option>
+                    <option value="berat" {{ old('aktivitas_harian', $data->aktivitas_harian) === 'berat' ? 'selected' : '' }}>Berat</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-[11px] font-bold text-stone-600 mb-1">Anggaran Makan Harian (Rp)</label>
+                <input type="number" name="anggaran_makan" min="0" step="1000"
+                       value="{{ old('anggaran_makan', $data->anggaran_makan) }}" class="input">
+            </div>
+        </div>
+
+        <div>
+            <label class="block text-[11px] font-bold text-stone-600 mb-1">Preferensi Makanan</label>
+            <input type="text" name="preferensi_makanan"
+                   value="{{ old('preferensi_makanan', $data->preferensi_makanan) }}" class="input">
+        </div>
+
+        {{-- [CATATAN BELAJAR] Kolom kalori & energi harian agar grafik FR-16 ikut ter-update --}}
+        <div class="grid grid-cols-2 gap-3 pt-2 border-t border-stone-200/70">
+            <div>
+                <label class="block text-[11px] font-bold text-stone-600 mb-1">Kalori Harian (kkal)</label>
+                <input type="number" name="kalori_harian" min="0"
+                       value="{{ old('kalori_harian', $data->kalori_harian) }}" class="input">
+            </div>
+            <div>
+                <label class="block text-[11px] font-bold text-stone-600 mb-1">Tingkat Energi (1–10)</label>
+                <input type="number" name="energi_harian" min="1" max="10"
+                       value="{{ old('energi_harian', $data->energi_harian) }}" class="input">
+            </div>
+        </div>
+
+        <div>
+            <label class="block text-[11px] font-bold text-stone-600 mb-1">Catatan Tambahan</label>
+            <textarea name="catatan" rows="2" class="input">{{ old('catatan', $data->catatan) }}</textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+            <a href="{{ route('kesehatan.index') }}"
+               class="px-4 py-2.5 rounded-xl bg-stone-200/80 text-stone-700 font-bold text-xs">
+                Batal
+            </a>
+            <button type="submit" class="btn">
+                Simpan Perubahan
+            </button>
+        </div>
+    </form>
+</div>
+@endsection

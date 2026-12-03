@@ -54,6 +54,8 @@ Route::middleware(['auth', 'catat'])->group(function () {
 
     // Route khusus Mahasiswa
     Route::middleware(['role:mahasiswa'])->group(function () {
+        Route::post('/kesehatan/rekomendasi/{id}/simpan', [DataKesehatanController::class, 'simpanMenu'])->whereNumber('id')->name('kesehatan.rekomendasi.simpan');
+
         Route::get('/kesehatan/input', [DataKesehatanController::class, 'create'])->name('kesehatan.create');
         Route::post('/kesehatan/store', [DataKesehatanController::class, 'store'])->name('kesehatan.store');
         Route::get('/kesehatan/riwayat', [DataKesehatanController::class, 'index'])->name('kesehatan.index');
