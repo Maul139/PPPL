@@ -10,12 +10,14 @@ class Rekomendasi
     // Mifflin-St Jeor. null jika umur atau jenis kelamin belum diisi
     public static function kebutuhanKalori(DataKesehatan $data): ?int
     {
-        if (! $data->umur || ! $data->gender) {
+        // Form sekarang menyimpan jenis_kelamin ('Laki-laki'/'Perempuan'); gender adalah kolom lama
+        $kelamin = strtolower((string) ($data->jenis_kelamin ?: $data->gender));
+        if (! $data->umur || $kelamin === '') {
             return null;
         }
 
         $bmr = 10 * $data->berat_badan + 6.25 * $data->tinggi_badan - 5 * $data->umur
-            + ($data->gender === 'laki_laki' ? 5 : -161);
+            + (in_array($kelamin, ['laki-laki', 'laki_laki'], true) ? 5 : -161);
 
         // shortcut: faktor aktivitas tetap (ringan), ganti jika gaya hidup dibuat berupa pilihan
         return (int) round($bmr * 1.375);

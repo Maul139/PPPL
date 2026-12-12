@@ -55,7 +55,7 @@
 
             <div>
                 <input type="email" name="email" value="{{ old('email') }}"
-                       placeholder="{{ $role == 'mahasiswa' ? 'Username/Email' : 'Email' }}"
+                       placeholder="Email" autocomplete="email"
                        class="w-full bg-stone-200/80 text-stone-800 rounded-xl px-4 py-3 text-xs focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#305048]" required>
             </div>
 

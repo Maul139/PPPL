@@ -22,6 +22,15 @@
 </div>
 @endif
 
+@if(! empty($pengingat))
+<div class="rounded-2xl border border-amber-900/20 p-4" style="background-color: #F6E4CA;">
+    <span class="text-[11px] font-extrabold uppercase tracking-wider" style="color: #305048;">Pengingat</span>
+    <ul class="mt-1 space-y-0.5 text-xs font-bold text-stone-800">
+        @foreach($pengingat as $p)<li>• {{ $p }}</li>@endforeach
+    </ul>
+</div>
+@endif
+
 <!-- Banner Artikel Edukasi Terbaru ala Slide 8 Figma -->
 <div class="rounded-3xl p-4 sm:p-5 border border-amber-900/10 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
      style="background-color: #EFD1A9;">

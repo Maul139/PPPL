@@ -14,10 +14,12 @@ class GiziController extends Controller
     public function index()
     {
         $riwayatMahasiswa = DataKesehatan::with('user')->orderByDesc('tanggal_input')->orderByDesc('id')->get();
-        $biodataMahasiswa = $riwayatMahasiswa->filter->isBiodata()->unique('user_id')->keyBy('user_id');
 
-        // Ringkasan kolektif memakai catatan terbaru tiap mahasiswa
-        $terbaru = $riwayatMahasiswa->unique('user_id');
+        // Hanya catatan berisi pengukuran (IMT valid) yang ikut dianalisis
+        $terukur = $riwayatMahasiswa->filter(fn ($d) => $d->imt > 0);
+
+        // Ringkasan kolektif memakai pengukuran terbaru tiap mahasiswa
+        $terbaru = $terukur->unique('user_id');
         $statusGizi = $terbaru->countBy(fn ($d) => $d->status_gizi);
         $insight = $terbaru->isEmpty() ? null : [
             'jumlah' => $terbaru->count(),
@@ -25,23 +27,17 @@ class GiziController extends Controller
             'beralergi' => (int) round($terbaru->filter(fn ($d) => filled($d->alergi))->count() / $terbaru->count() * 100),
         ];
 
-        return view('Gizi.dashboard', compact('riwayatMahasiswa', 'biodataMahasiswa', 'statusGizi', 'insight'));
-    }
+        // Kalimat insight untuk mendukung keputusan edukasi atau konsultasi (FR-29)
+        $kalimat = $insight ? $statusGizi->except('Normal')->map(fn ($n, $status) => round($n / $insight['jumlah'] * 100).'% mahasiswa berstatus gizi '.$status)->values()->all() : [];
+        if ($insight && $insight['beralergi'] > 0) {
+            $kalimat[] = $insight['beralergi'].'% mahasiswa memiliki alergi makanan';
+        }
 
-    public function storeRekomendasi(Request $request, $id)
-    {
-        $request->validate([
-            'catatan_gizi'     => 'required|string',
-            'rekomendasi_menu' => 'required|string',
-        ]);
+        // Rata-rata IMT seluruh mahasiswa per bulan (FR-28)
+        $tren = $terukur->groupBy(fn ($d) => \Carbon\Carbon::parse($d->tanggal_input)->format('Y-m'))
+            ->map(fn ($g) => round($g->avg->imt, 1))->sortKeys();
 
-        $data = DataKesehatan::findOrFail($id);
-        $data->update([
-            'catatan_gizi'     => $request->catatan_gizi,
-            'rekomendasi_menu' => $request->rekomendasi_menu,
-        ]);
-
-        return back()->with('success', 'Rekomendasi gizi berhasil dikirimkan ke mahasiswa!');
+        return view('Gizi.dashboard', compact('riwayatMahasiswa', 'statusGizi', 'insight', 'kalimat', 'tren'));
     }
 
     public function progres(int $id)

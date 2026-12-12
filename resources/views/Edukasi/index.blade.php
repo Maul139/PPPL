@@ -6,7 +6,7 @@
     $gizi = $gizi ?? (Auth::user()->role === 'ahli_gizi');
 
     // [CATATAN BELAJAR] Ambil koleksi artikel secara fleksibel apapun nama variabel dari Controller
-    $daftarEdukasi = $edukasi ?? $edukasis ?? $artikel ?? $artikels ?? $items ?? collect();
+    $daftarEdukasi = $konten ?? $edukasi ?? $edukasis ?? $artikel ?? $artikels ?? $items ?? collect();
 
     // Daftar ID artikel tersimpan jika dikirim dari database (misal relasi pivot user_edukasi)
     $savedIdsDb = collect($tersimpan ?? $savedIds ?? $bookmarks ?? [])->map(fn ($id) => (int) $id)->all();
@@ -30,8 +30,26 @@
                         <input type="text" name="judul" required placeholder="Contoh: Cara Mengatur Porsi Karbohidrat Saat Kuliah" class="input">
                     </div>
                     <div>
-                        <label class="block text-[11px] font-bold text-stone-600 mb-1">Kategori</label>
-                        <input type="text" name="kategori" placeholder="Contoh: Pola Makan / Diet Sehat" class="input">
+                        <label class="block text-[11px] font-bold text-stone-600 mb-1">Jenis Konten *</label>
+                        <select name="jenis" class="input" required>
+                            @foreach(['Artikel', 'Video', 'Infografis'] as $jenis)
+                                <option value="{{ $jenis }}">{{ $jenis }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="block text-[11px] font-bold text-stone-600 mb-1">Status *</label>
+                        <select name="status" class="input" required>
+                            <option value="Terbit">Terbitkan</option>
+                            <option value="Draft">Simpan sebagai Draft</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-stone-600 mb-1">Jadwal Tayang (kosong = langsung tayang)</label>
+                        <input type="date" name="tanggal_publikasi" min="{{ now('Asia/Jakarta')->toDateString() }}" class="input">
                     </div>
                 </div>
 

@@ -14,6 +14,13 @@ class DataKesehatan extends Model
     protected $fillable = [
         'user_id',
         'tanggal',
+        'tanggal_input',
+        'ttl',
+        'gender',
+        'jenis_catatan',
+        'gaya_hidup',
+        'catatan_gizi',
+        'rekomendasi_menu',
         'tempat_lahir',
         'tanggal_lahir',
         'umur',
@@ -36,6 +43,43 @@ class DataKesehatan extends Model
         'lemak_gram',
         'catatan',
     ];
+
+    public function isBiodata(): bool
+    {
+        if ($this->jenis_catatan !== null) {
+            return $this->jenis_catatan === 'biodata';
+        }
+
+        return $this->ttl !== null || $this->umur !== null || $this->riwayat_penyakit !== null || $this->gender !== null;
+    }
+
+    // Form memakai 'Laki-laki'/'Perempuan'; database menyimpan di kolom gender
+    public function getJenisKelaminAttribute(): ?string
+    {
+        return match ($this->gender) {
+            'laki_laki' => 'Laki-laki',
+            'perempuan' => 'Perempuan',
+            default => null,
+        };
+    }
+
+    public function getImtAttribute()
+    {
+        if ($this->tinggi_badan > 0) {
+            $tinggiMeter = $this->tinggi_badan / 100;
+            return round($this->berat_badan / ($tinggiMeter * $tinggiMeter), 1);
+        }
+        return 0;
+    }
+
+    public function getStatusGiziAttribute()
+    {
+        $imt = $this->imt;
+        if ($imt < 18.5) return 'Kurus';
+        if ($imt <= 24.9) return 'Normal';
+        if ($imt <= 29.9) return 'Gemuk';
+        return 'Obesitas';
+    }
 
     public function user()
     {

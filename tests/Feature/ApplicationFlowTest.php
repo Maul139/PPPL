@@ -30,10 +30,10 @@ class ApplicationFlowTest extends TestCase
         $this->get('/kesehatan/input')->assertOk();
         $this->post('/kesehatan/store', ['tinggi_badan' => 0, 'berat_badan' => 62])
             ->assertSessionHasErrors('tinggi_badan');
-        $this->post('/kesehatan/store', ['tinggi_badan' => 170, 'berat_badan' => 62, 'umur' => 21, 'gender' => 'perempuan'])
+        $this->post('/kesehatan/store', ['tinggi_badan' => 170, 'berat_badan' => 62, 'tanggal_lahir' => now()->subYears(21)->subDay()->toDateString(), 'jenis_kelamin' => 'Perempuan'])
             ->assertRedirect(route('kesehatan.index'));
 
-        $this->assertDatabaseHas('data_kesehatans', ['umur' => 21, 'gender' => 'perempuan', 'jenis_catatan' => 'rutin']);
+        $this->assertDatabaseHas('data_kesehatans', ['umur' => 21, 'gender' => 'perempuan']);
         $this->get('/kesehatan/riwayat')->assertOk()->assertSee('21.5');
         $this->get('/kesehatan/export-pdf')->assertOk();
         $this->get('/kesehatan/kantin?kategori=makanan')->assertOk();
@@ -89,11 +89,7 @@ class ApplicationFlowTest extends TestCase
         $this->post('/login', $login)->assertRedirect(route('gizi.dashboard'));
 
         $this->get('/gizi/dashboard')->assertOk();
-        $this->from('/gizi/dashboard')->post(route('gizi.rekomendasi.store', $record), [
-            'catatan_gizi' => 'Konsumsi makanan seimbang.',
-            'rekomendasi_menu' => 'Nasi dan sayur',
-        ])->assertRedirect(route('gizi.dashboard'));
-        $this->actingAs($student)->get('/kesehatan/riwayat')->assertOk()->assertSee('Nasi dan sayur');
+        $this->post('/gizi/rekomendasi/'.$record->id)->assertNotFound();
     }
 
     public function test_admin_can_manage_menus_but_cannot_register_publicly(): void
@@ -107,32 +103,21 @@ class ApplicationFlowTest extends TestCase
         $this->assertGuest();
 
         $this->get('/pilihrole')->assertSee(route('login.role', 'admin'));
-        $this->get('/login/admin')->assertOk()->assertSee('Sebagai Admin')->assertDontSee('Sign up');
+        $this->get('/login/admin')->assertOk()->assertSee('sebagai Admin')->assertDontSee('Sign up');
         $this->get('/register/admin')->assertNotFound();
 
         $admin = User::factory()->create(['role' => 'admin']);
         $this->post('/login', ['email' => $admin->email, 'password' => 'password', 'role' => 'admin'])
             ->assertRedirect(route('admin.dashboard'));
-        $menu = ['nama_menu' => "Nasi 'Spesial'", 'kategori' => 'makanan', 'kalori' => 350, 'harga' => 12000];
-        $this->from('/admin/dashboard')->post(route('admin.menu.store'), $menu)
-            ->assertRedirect(route('admin.dashboard'));
-
-        $saved = MenuKantin::sole();
-        $this->get('/admin/dashboard')->assertOk()->assertSee(route('admin.menu.index'))->assertDontSee('Spesial');
-        $this->get(route('admin.menu.index'))->assertOk()->assertSee('Spesial');
-        $this->from('/admin/dashboard')->put(route('admin.menu.update', $saved), [
-            ...$menu, 'harga' => 14000,
-        ])->assertRedirect(route('admin.dashboard'));
-        $this->assertDatabaseHas('menu_kantins', ['id' => $saved->id, 'harga' => 14000]);
-
-        $this->from('/admin/dashboard')->delete(route('admin.menu.destroy', $saved))
-            ->assertRedirect(route('admin.dashboard'));
-        $this->assertModelMissing($saved);
+        MenuKantin::create(['nama_menu' => "Nasi 'Spesial'", 'kategori' => 'makanan', 'kalori' => 350, 'harga' => 12000]);
+        $this->get('/admin/dashboard')->assertOk()->assertDontSee(route('admin.menu.index'))->assertDontSee('Spesial');
+        $this->get(route('admin.menu.index'))->assertOk()->assertSee('Spesial')->assertDontSee('Tambah Menu')->assertDontSee('Hapus');
+        $this->post('/admin/menu/store')->assertNotFound();
     }
 
     public function test_menu_is_shown_to_students_only_after_verification(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
+        $kantin = User::factory()->create(['role' => 'kantin']);
         $gizi = User::factory()->create(['role' => 'ahli_gizi']);
         $student = User::factory()->create(['role' => 'mahasiswa']);
         DataKesehatan::create([
@@ -140,8 +125,9 @@ class ApplicationFlowTest extends TestCase
             'alergi' => 'Udang, Kacang', 'tanggal_input' => now()->toDateString(),
         ]);
 
-        $menu = ['nama_menu' => 'Gado Kacang', 'kategori' => 'makanan', 'kalori' => 300, 'harga' => 10000];
-        $this->actingAs($admin)->post(route('admin.menu.store'), $menu);
+        $menu = ['nama_menu' => 'Gado Kacang', 'kategori' => 'makanan', 'kalori' => 300, 'harga' => 10000,
+            'nama_kantin' => '', 'lokasi_kantin' => '', 'nilai_gizi' => ''];
+        $this->actingAs($kantin)->post(route('kantin.menu.store'), $menu);
         $saved = MenuKantin::sole();
         $this->assertSame('Menunggu Verifikasi', $saved->status_verifikasi);
         $this->actingAs($student)->get(route('kesehatan.kantin'))->assertDontSee('Gado Kacang');
@@ -158,9 +144,9 @@ class ApplicationFlowTest extends TestCase
 
         $this->actingAs($student)->get(route('kesehatan.kantin'))
             ->assertSee('Gado Kacang')->assertSee('Tinggi serat')->assertSee('alergi kamu (Kacang)');
-        $this->get(route('kesehatan.kantin', ['kategori' => 'minuman']))->assertDontSee('Gado Kacang');
+        $this->get(route('kesehatan.kantin', ['kategori' => 'minuman']))->assertSee('Menu kantin belum tersedia');
 
-        $this->actingAs($admin)->put(route('admin.menu.update', $saved), $menu);
+        $this->actingAs($kantin)->put(route('kantin.menu.update', $saved->id), $menu);
         $this->assertSame('Menunggu Verifikasi', $saved->fresh()->status_verifikasi);
     }
 }

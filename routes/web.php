@@ -81,7 +81,6 @@ Route::middleware(['auth', 'catat'])->group(function () {
     // Route khusus Ahli Gizi
     Route::middleware(['role:ahli_gizi'])->group(function () {
         Route::get('/gizi/dashboard', [GiziController::class, 'index'])->name('gizi.dashboard');
-        Route::post('/gizi/rekomendasi/{id}', [GiziController::class, 'storeRekomendasi'])->name('gizi.rekomendasi.store');
         Route::get('/gizi/mahasiswa/{id}', [GiziController::class, 'progres'])->whereNumber('id')->name('gizi.progres');
 
         Route::post('/konsultasi/jadwal', [KonsultasiController::class, 'storeJadwal'])->name('konsultasi.jadwal.store');
@@ -106,9 +105,6 @@ Route::middleware(['auth', 'catat'])->group(function () {
         Route::get('/admin/log', [AdminController::class, 'log'])->name('admin.log');
 
         Route::get('/admin/menu', [AdminController::class, 'menu'])->name('admin.menu.index');
-        Route::post('/admin/menu/store', [AdminController::class, 'store'])->name('admin.menu.store');
-        Route::put('/admin/menu/update/{id}', [AdminController::class, 'update'])->name('admin.menu.update');
-        Route::delete('/admin/menu/delete/{id}', [AdminController::class, 'destroy'])->name('admin.menu.destroy');
     });
 
     // Route khusus Pihak Kantin

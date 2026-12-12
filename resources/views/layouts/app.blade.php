@@ -212,13 +212,6 @@
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>',
                 ],
                 [
-                    'label'  => 'Menu Kantin',
-                    'route'  => 'admin.menu.index',
-                    'active' => request()->routeIs('admin.menu.*'),
-                    'mobile' => true,
-                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" d="M3 3h18v4H3V3zm2 4h14v12a2 2 0 01-2 2H7a2 2 0 01-2-2V7z"/>',
-                ],
-                [
                     'label'  => 'Log Audit',
                     'route'  => 'admin.log',
                     'active' => request()->routeIs('admin.log'),

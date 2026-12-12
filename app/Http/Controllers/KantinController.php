@@ -26,6 +26,7 @@ class KantinController extends Controller
             'lokasi_kantin' => 'nullable|string|max:150',
             'nilai_gizi'    => 'nullable|string|max:255',
             'deskripsi'     => 'nullable|string',
+            'foto'          => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
         MenuKantin::create([
@@ -38,6 +39,7 @@ class KantinController extends Controller
             'nilai_gizi'        => $validated['nilai_gizi'] ?: ($validated['kalori'] . ' kkal'),
             'deskripsi'         => $validated['deskripsi'] ?? null,
             'status_verifikasi' => 'Menunggu Verifikasi',
+            'foto'              => $request->file('foto')?->store('menu', 'public'),
         ]);
 
         return back()->with('success', 'Menu kantin berhasil ditambahkan dan menunggu verifikasi Ahli Gizi.');

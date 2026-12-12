@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class MenuKantin extends Model
 {
@@ -23,5 +24,12 @@ class MenuKantin extends Model
         'status_verifikasi',
         'tanggal_verifikasi',
         'ulasan_gizi',
+        'foto',
     ];
+
+    protected static function booted(): void
+    {
+        // File ikut terhapus, dari halaman Kantin maupun Admin
+        static::deleted(fn (self $menu) => $menu->foto && Storage::disk('public')->delete($menu->foto));
+    }
 }

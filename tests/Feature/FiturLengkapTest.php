@@ -108,7 +108,7 @@ class FiturLengkapTest extends TestCase
     public function test_recommendation_page_and_dashboards(): void
     {
         $mhs = $this->user('mahasiswa');
-        $this->actingAs($mhs)->get(route('kesehatan.rekomendasi'))->assertOk()->assertSee('Lengkapi data');
+        $this->actingAs($mhs)->get(route('kesehatan.rekomendasi'))->assertOk()->assertSee('Lengkapi Data');
         $this->post(route('kesehatan.store'), [
             'umur' => 20, 'gender' => 'perempuan', 'berat_badan' => 55, 'tinggi_badan' => 160,
             'alergi' => 'udang', 'anggaran_makan' => 20000, 'preferensi_makanan' => 'ayam',

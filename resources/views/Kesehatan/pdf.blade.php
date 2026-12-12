@@ -57,7 +57,6 @@
                     <th class="p-2 border">Berat</th>
                     <th class="p-2 border">IMT</th>
                     <th class="p-2 border">Status Gizi</th>
-                    <th class="p-2 border">Evaluasi & Rekomendasi Ahli Gizi</th>
                 </tr>
             </thead>
             <tbody>
@@ -69,20 +68,10 @@
                         <td class="p-2 border">{{ $item->berat_badan }} kg</td>
                         <td class="p-2 border font-bold">{{ $item->imt }}</td>
                         <td class="p-2 border">{{ $item->status_gizi }}</td>
-                        <td class="p-2 border">
-                            @if($item->catatan_gizi)
-                                <p class="font-semibold text-emerald-900">Catatan:</p>
-                                <p class="mb-1 text-gray-700">{{ $item->catatan_gizi }}</p>
-                                <p class="font-semibold text-emerald-900">Rekomendasi Menu:</p>
-                                <p class="text-gray-700">{{ $item->rekomendasi_menu }}</p>
-                            @else
-                                <span class="text-gray-400 italic">Belum dievaluasi</span>
-                            @endif
-                        </td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7" class="p-4 border text-center text-gray-400">Belum ada rekam kesehatan.</td>
+                        <td colspan="6" class="p-4 border text-center text-gray-400">Belum ada rekam kesehatan.</td>
                     </tr>
                 @endforelse
             </tbody>

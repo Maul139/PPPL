@@ -279,7 +279,7 @@
                 <span class="font-extrabold block" style="color: #305048;">Biodata Profil Otomatis Terpakai:</span>
                 <span>
                     TB {{ $terbaru->tinggi_badan ?? '-' }} cm •
-                    Alergi: {{ $terbaru->alergi ?: 'Tidak ada' }} •
+                    Alergi: {{ $terbaru?->alergi ?: 'Tidak ada' }} •
                     Budget: {{ $terbaru?->anggaran_makan ? 'Rp ' . number_format($terbaru->anggaran_makan, 0, ',', '.') : '-' }}
                 </span>
             </div>

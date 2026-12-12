@@ -25,6 +25,9 @@
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         @forelse($menus as $menu)
             <div class="card space-y-2.5">
+                @if($menu->foto)
+                    <img src="{{ asset('storage/'.$menu->foto) }}" alt="Foto {{ $menu->nama_menu }}" class="w-full h-40 object-cover rounded-xl">
+                @endif
                 <div class="flex items-start justify-between gap-2">
                     <div>
                         <span class="text-[10px] font-extrabold uppercase tracking-wider" style="color: #305048;">
@@ -39,6 +42,12 @@
                 </div>
 
                 <p class="text-[11px] text-stone-600"><span class="font-bold">Nilai Gizi:</span> {{ $menu->nilai_gizi ?? '-' }}</p>
+
+                @if($alergiMenu[$menu->id] ?? '')
+                    <div class="p-2.5 rounded-xl text-[11px] font-bold bg-rose-100 text-rose-800">
+                        ⚠ Mengandung bahan alergi kamu ({{ $alergiMenu[$menu->id] }})
+                    </div>
+                @endif
 
                 @if($menu->ulasan_gizi)
                     <div class="p-2.5 rounded-xl text-[11px]" style="background-color: #F6E4CA; color: #305048;">

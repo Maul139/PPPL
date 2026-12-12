@@ -44,8 +44,8 @@ class NutriCareSeeder extends Seeder
 
         // 4. Sample Menu Kantin
         DB::table('menu_kantins')->insert([
-            ['nama_menu' => 'Nasi Ayam Bakar Dada', 'nilai_gizi' => '450 kcal, Protein 35g', 'harga' => 18000, 'status_verifikasi' => 'Terverifikasi', 'tanggal_verifikasi' => now()],
-            ['nama_menu' => 'Gado-Gado Telur', 'nilai_gizi' => '320 kcal, Serat 12g', 'harga' => 14000, 'status_verifikasi' => 'Terverifikasi', 'tanggal_verifikasi' => now()],
+            ['nama_menu' => 'Nasi Ayam Bakar Dada', 'kalori' => 450, 'nilai_gizi' => '450 kcal, Protein 35g', 'harga' => 18000, 'status_verifikasi' => 'Terverifikasi', 'tanggal_verifikasi' => now()],
+            ['nama_menu' => 'Gado-Gado Telur', 'kalori' => 320, 'nilai_gizi' => '320 kcal, Serat 12g', 'harga' => 14000, 'status_verifikasi' => 'Terverifikasi', 'tanggal_verifikasi' => now()],
         ]);
     }
 }
