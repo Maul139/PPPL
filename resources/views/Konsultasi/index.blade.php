@@ -91,7 +91,7 @@
                             Masuk Ruang Chat →
                         </a>
 
-                        @if($s->slot?->tautan)
+                        @if($s->slot?->tautan && $s->fase() === 'berlangsung')
                             <a href="{{ $s->slot->tautan }}" target="_blank" rel="noopener"
                                class="px-3 py-2 rounded-xl bg-white text-[11px] font-extrabold hover:bg-stone-50 transition"
                                style="color: #305048;">

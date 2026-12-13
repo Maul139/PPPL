@@ -74,6 +74,9 @@
                         <span class="text-[10px] font-semibold text-stone-700 truncate">
                             {{ $menu->nama_kantin ?? 'Kantin Kampus' }}
                         </span>
+                        @if(in_array($menu->id, $rekomendasiIds, true))
+                            <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold text-white" style="background-color: #305048;">★ Rekomendasi</span>
+                        @endif
                     </div>
 
                     <h3 class="text-sm font-extrabold text-stone-900 mt-1 truncate">{{ $menu->nama_menu }}</h3>

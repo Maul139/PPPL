@@ -6,6 +6,7 @@ use App\Models\DataKesehatan;
 use App\Models\MenuKantin;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
+use App\Models\RekomendasiMenu;
 use App\Support\Rekomendasi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -296,13 +297,35 @@ class DataKesehatanController extends Controller
             $menus = $menus->filter(fn ($m) => $m->kalori <= 550)->values();
         }
 
-        if ($terbaru && ! $tampilSemua && $kataKunci === '' && $waktuMakan === 'semua') {
-            // FR-07/08: tiga menu sesuai kebutuhan kalori, alergi, dan anggaran harian
+        // Menu yang harganya melebihi anggaran harian tidak mungkin muat, kecuali filter budget dimatikan
+        if ($anggaranUser && ! $tampilSemua) {
+            $menus = $menus->filter(fn ($m) => $m->harga <= $anggaranUser)->values();
+        }
+
+        // FR-07/08: daftar diurutkan dari yang paling cocok; tiga teratas yang muat anggaran diberi tanda rekomendasi
+        $rekomendasiIds = [];
+        if ($terbaru) {
             $kalori = Rekomendasi::kebutuhanKalori($terbaru) ?? (int) ($terbaru->kalori_harian ?: 2000);
-            $menus = Rekomendasi::menuHarian($menus, $kalori, $anggaranUser, Rekomendasi::alergi($terbaru->alergi), $terbaru->preferensi_makanan)->values();
-        } elseif ($anggaranUser && ! $tampilSemua) {
-            $batasPerPorsi = max((int) floor($anggaranUser / 2), 10000);
-            $menus = $menus->filter(fn ($m) => $m->harga <= $batasPerPorsi)->values();
+            $pilihan = Rekomendasi::menuHarian($menus, $kalori, $anggaranUser, Rekomendasi::alergi($terbaru->alergi), $terbaru->preferensi_makanan);
+            $rekomendasiIds = $pilihan->pluck('id')->all();
+
+            // FR-41: rekomendasi bawaan (tanpa filter) disimpan sebagai histori; sekali per menu per hari
+            if ($kataKunci === '' && $waktuMakan === 'semua') {
+                $alergiTercatat = Rekomendasi::alergi($terbaru->alergi);
+                foreach ($pilihan as $menu) {
+                    RekomendasiMenu::firstOrCreate(
+                        ['mahasiswa_id' => Auth::id(), 'menu_id' => $menu->id, 'tanggal_pembuatan' => now('Asia/Jakarta')->toDateString()],
+                        [
+                            'kebutuhan_kalori' => $kalori,
+                            'nilai_gizi' => $menu->nilai_gizi ?: $menu->kalori.' kkal',
+                            'estimasi_biaya' => $menu->harga,
+                            'kesesuaian_alergi' => $alergiTercatat ? 'Bebas dari: '.implode(', ', array_map('ucfirst', $alergiTercatat)) : 'Tidak ada alergi tercatat',
+                            'kesesuaian_preferensi' => $terbaru->preferensi_makanan,
+                        ],
+                    );
+                }
+            }
+            $menus = $menus->sortBy(fn ($m) => [in_array($m->id, $rekomendasiIds, true) ? 0 : 1, abs($m->kalori - $kalori / 3)])->values();
         }
 
         $savedIds = session('saved_menus', []);
@@ -314,7 +337,8 @@ class DataKesehatanController extends Controller
             'kataKunci',
             'anggaranUser',
             'tampilSemua',
-            'savedIds'
+            'savedIds',
+            'rekomendasiIds'
         ));
     }
 
@@ -347,10 +371,11 @@ class DataKesehatanController extends Controller
 
         $menus = $query->orderByDesc('tanggal_verifikasi')->orderByDesc('created_at')->get();
 
-        $historiMenu = MenuKantin::whereNotNull('ulasan_gizi')
-            ->orderByDesc('updated_at')
-            ->take(6)
-            ->get();
+        // FR-41: menu sehat yang pernah direkomendasikan kepada mahasiswa ini, dan masih terverifikasi
+        $historiMenu = RekomendasiMenu::with('menu')->where('mahasiswa_id', Auth::id())
+            ->whereHas('menu', fn ($q) => $q->where('status_verifikasi', 'Terverifikasi'))
+            ->orderByDesc('tanggal_pembuatan')->orderByDesc('id')
+            ->take(9)->get();
 
         $alergi = Rekomendasi::alergi(DataKesehatan::where('user_id', Auth::id())->latest()->value('alergi'));
         $alergiMenu = $menus->mapWithKeys(fn ($m) => [$m->id => collect($alergi)->filter(

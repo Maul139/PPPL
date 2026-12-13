@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\JadwalKonsultasi;
 use App\Models\SesiKonsultasi;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -73,11 +74,23 @@ class KonsultasiController extends Controller
 
     public function booking(int $id)
     {
-        $berhasil = DB::transaction(function () use ($id) {
+        $hasil = DB::transaction(function () use ($id) {
             $jadwal = JadwalKonsultasi::lockForUpdate()->findOrFail($id);
 
-            if ($jadwal->availability !== 'Tersedia' || $jadwal->tanggal < now('Asia/Jakarta')->toDateString()) {
-                return false;
+            // Slot yang jam mulainya sudah lewat tidak bisa dipesan lagi
+            $mulai = Carbon::parse(Carbon::parse($jadwal->tanggal)->toDateString().' '.$jadwal->jam_mulai, 'Asia/Jakarta');
+            if ($jadwal->availability !== 'Tersedia' || $mulai->lte(now('Asia/Jakarta'))) {
+                return 'penuh';
+            }
+
+            // Beberapa ahli gizi bisa membuka jam yang sama; satu mahasiswa tidak boleh punya dua sesi bersamaan
+            $bentrok = SesiKonsultasi::where('mahasiswa_id', Auth::id())->where('status', 'Terjadwal')
+                ->whereHas('slot', fn ($q) => $q->whereDate('tanggal', $jadwal->tanggal)
+                    ->where('jam_mulai', '<', $jadwal->jam_selesai)->where('jam_selesai', '>', $jadwal->jam_mulai))
+                ->exists();
+
+            if ($bentrok) {
+                return 'bentrok';
             }
 
             $jadwal->update(['availability' => 'Dipesan']);
@@ -89,12 +102,14 @@ class KonsultasiController extends Controller
                 'status' => 'Terjadwal',
             ]);
 
-            return true;
+            return 'ok';
         });
 
-        return $berhasil
-            ? back()->with('success', 'Konsultasi berhasil dijadwalkan.')
-            : back()->withErrors(['jadwal' => 'Jadwal sudah tidak tersedia. Coba waktu lain.']);
+        return match ($hasil) {
+            'ok' => back()->with('success', 'Konsultasi berhasil dijadwalkan.'),
+            'bentrok' => back()->withErrors(['jadwal' => 'Kamu sudah punya sesi konsultasi di waktu yang sama.']),
+            default => back()->withErrors(['jadwal' => 'Jadwal sudah tidak tersedia. Coba waktu lain.']),
+        };
     }
 
     public function show(int $id)
@@ -108,6 +123,13 @@ class KonsultasiController extends Controller
     {
         $sesi = $this->sesiMilikku($id);
         abort_unless($sesi->status === 'Terjadwal', 403);
+
+        $fase = $sesi->fase();
+        if ($fase !== 'berlangsung') {
+            return back()->withErrors(['isi' => $fase === 'belum'
+                ? 'Chat dibuka '.SesiKonsultasi::BUKA_SEBELUM_MENIT.' menit sebelum sesi, pukul '.$sesi->waktuMulai()->subMinutes(SesiKonsultasi::BUKA_SEBELUM_MENIT)->format('H:i').' WIB.'
+                : 'Waktu sesi sudah berakhir, chat ditutup.']);
+        }
 
         $data = $request->validate(['isi' => 'required|string|max:2000']);
         $sesi->pesan()->create($data + ['pengirim_id' => Auth::id()]);
@@ -132,6 +154,10 @@ class KonsultasiController extends Controller
     {
         $sesi = $this->sesiMilikku($id);
         abort_if($sesi->status === 'Dibatalkan', 403);
+
+        if ($sesi->status === 'Terjadwal' && $sesi->fase() === 'belum') {
+            return back()->withErrors(['isi_catatan' => 'Catatan baru bisa diisi setelah sesi dibuka.']);
+        }
 
         $data = $request->validate([
             'isi_catatan' => 'required|string|max:5000',

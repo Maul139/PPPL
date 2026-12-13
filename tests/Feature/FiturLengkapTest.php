@@ -63,6 +63,7 @@ class FiturLengkapTest extends TestCase
 
         $this->actingAs($mhs)->post(route('konsultasi.booking', $jadwal->id))->assertSessionHasNoErrors();
         $sesi = SesiKonsultasi::sole();
+        $this->travelTo(\Carbon\Carbon::parse($besok.' 09:05', 'Asia/Jakarta')); // chat hanya aktif saat jam sesi
         $this->post(route('konsultasi.pesan', $sesi->id), ['isi' => 'Halo dok']);
         $this->get(route('konsultasi.show', $sesi->id))->assertOk()->assertSee('Halo dok');
         $this->get(route('konsultasi.index'))->assertOk();
@@ -117,6 +118,19 @@ class FiturLengkapTest extends TestCase
             MenuKantin::create(['nama_menu' => $nama, 'kategori' => 'makanan', 'kalori' => 600, 'harga' => $harga, 'status_verifikasi' => 'Terverifikasi']);
         }
         $this->get(route('kesehatan.rekomendasi'))->assertSee('Ayam Rebus')->assertDontSee('Udang Goreng')->assertDontSee('Steak Mahal');
+
+        // Tab "Semua Menu" menampilkan seluruh menu yang aman dan muat anggaran, bukan hanya tiga rekomendasi
+        foreach (['Tempe A', 'Tempe B', 'Tempe C', 'Tempe D', 'Tempe E'] as $i => $nama) {
+            MenuKantin::create(['nama_menu' => $nama, 'kategori' => 'makanan', 'kalori' => 300 + $i, 'harga' => 3000, 'status_verifikasi' => 'Terverifikasi']);
+        }
+        $halaman = $this->get(route('kesehatan.rekomendasi', ['waktu' => 'semua']));
+        foreach (['Tempe A', 'Tempe B', 'Tempe C', 'Tempe D', 'Tempe E', 'Ayam Rebus'] as $nama) {
+            $halaman->assertSee($nama);
+        }
+        // Tanda rekomendasi maksimal tiga menu, dan totalnya muat anggaran harian Rp 20.000
+        $jumlahTanda = substr_count($halaman->getContent(), '★ Rekomendasi');
+        $this->assertGreaterThanOrEqual(1, $jumlahTanda);
+        $this->assertLessThanOrEqual(3, $jumlahTanda);
         $this->get(route('kesehatan.index', ['dari' => now()->toDateString()]))->assertOk();
         $this->get(route('kesehatan.create'))->assertSee('anggaran_makan');
         $this->get(route('kesehatan.edit', DataKesehatan::sole()->id))->assertOk()->assertSee('preferensi_makanan');

@@ -5,6 +5,8 @@
 @php
     $gizi = Auth::user()->role === 'ahli_gizi';
     $jamSelesai = $sesi->slot?->jam_selesai ? ' – ' . substr($sesi->slot->jam_selesai, 0, 5) : '';
+    $fase = $sesi->status === 'Terjadwal' ? $sesi->fase() : null;
+    $labelFase = ['belum' => 'Belum dimulai', 'berlangsung' => 'Sedang berlangsung', 'lewat' => 'Waktu sesi berakhir'][$fase] ?? null;
     $statusBadge = match($sesi->status) {
         'Terjadwal'  => 'bg-emerald-100 text-emerald-800',
         'Selesai'    => 'bg-sky-100 text-sky-800',
@@ -21,7 +23,7 @@
                 ← Kembali ke Daftar Konsultasi
             </a>
             <span class="px-3 py-1 rounded-full text-[10px] font-extrabold {{ $statusBadge }}">
-                Status: {{ $sesi->status }}
+                Status: {{ $sesi->status }}{{ $labelFase ? ' • '.$labelFase : '' }}
             </span>
         </div>
 
@@ -45,7 +47,7 @@
         <!-- Tombol Aksi Sesi (Video Call, Progres Mahasiswa untuk Ahli Gizi, & Batalkan Sesi) -->
         <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
             <div class="flex flex-wrap items-center gap-2">
-                @if($sesi->status === 'Terjadwal' && $sesi->slot?->tautan)
+                @if($fase === 'berlangsung' && $sesi->slot?->tautan)
                     <a href="{{ $sesi->slot->tautan }}" target="_blank" rel="noopener" class="btn">
                         Gabung Video Call ↗
                     </a>
@@ -114,7 +116,7 @@
             @endforelse
         </div>
 
-        @if($sesi->status === 'Terjadwal')
+        @if($fase === 'berlangsung')
             <form action="{{ route('konsultasi.pesan', $sesi->id) }}" method="POST" class="flex items-center gap-2 pt-1">
                 @csrf
                 <input class="input flex-1" type="text" name="isi" maxlength="2000"
@@ -124,7 +126,13 @@
             </form>
         @else
             <div class="p-3 rounded-xl bg-stone-100 text-center text-[11px] font-semibold text-stone-500">
-                Sesi ini sudah berstatus <b>{{ $sesi->status }}</b>. Pengiriman pesan baru telah ditutup.
+                @if($fase === 'belum')
+                    Chat dan video call dibuka pukul <b>{{ $sesi->waktuMulai()->subMinutes(\App\Models\SesiKonsultasi::BUKA_SEBELUM_MENIT)->format('H:i') }} WIB</b> ({{ \App\Models\SesiKonsultasi::BUKA_SEBELUM_MENIT }} menit sebelum sesi).
+                @elseif($fase === 'lewat')
+                    Waktu sesi sudah berakhir. Pengiriman pesan baru telah ditutup.
+                @else
+                    Sesi ini sudah berstatus <b>{{ $sesi->status }}</b>. Pengiriman pesan baru telah ditutup.
+                @endif
             </div>
         @endif
     </section>
@@ -166,7 +174,7 @@
         </div>
 
         <!-- Form Pengisian Catatan Khusus Ahli Gizi -->
-        @if($gizi && $sesi->status !== 'Dibatalkan')
+        @if($gizi && $sesi->status !== 'Dibatalkan' && $fase !== 'belum')
             <form action="{{ route('konsultasi.catatan', $sesi->id) }}" method="POST" class="space-y-2.5 pt-3 border-t border-stone-200/70">
                 @csrf
                 <div>
