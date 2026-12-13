@@ -10,7 +10,7 @@ class KantinController extends Controller
 {
     public function index()
     {
-        $menus = MenuKantin::orderByDesc('created_at')->get();
+        $menus = MenuKantin::with('pemilik')->orderByDesc('created_at')->get();
 
         return view('Kantin.dashboard', compact('menus'));
     }
@@ -30,6 +30,7 @@ class KantinController extends Controller
         ]);
 
         MenuKantin::create([
+            'user_id'           => Auth::id(),
             'nama_menu'         => $validated['nama_menu'],
             'kategori'          => $validated['kategori'],
             'kalori'            => $validated['kalori'],
@@ -58,7 +59,7 @@ class KantinController extends Controller
             'deskripsi'     => 'nullable|string',
         ]);
 
-        $menu = MenuKantin::findOrFail($id);
+        $menu = $this->menuMilikSendiri($id);
 
         $menu->update([
             'nama_menu'         => $validated['nama_menu'],
@@ -77,9 +78,18 @@ class KantinController extends Controller
 
     public function destroy($id)
     {
-        $menu = MenuKantin::findOrFail($id);
+        $menu = $this->menuMilikSendiri($id);
         $menu->delete();
 
         return back()->with('success', 'Menu kantin berhasil dihapus.');
+    }
+
+    // Kantin hanya boleh mengubah atau menghapus menu yang ia buat sendiri
+    private function menuMilikSendiri($id): MenuKantin
+    {
+        $menu = MenuKantin::findOrFail($id);
+        abort_unless($menu->milik(Auth::user()), 403, 'Menu ini milik kantin lain.');
+
+        return $menu;
     }
 }

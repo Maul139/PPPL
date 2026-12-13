@@ -3,24 +3,45 @@
 namespace App\Support;
 
 use App\Models\DataKesehatan;
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
 class Rekomendasi
 {
-    // Mifflin-St Jeor. null jika umur atau jenis kelamin belum diisi
-    public static function kebutuhanKalori(DataKesehatan $data): ?int
+    public const FAKTOR_AKTIVITAS = [
+        'ringan' => 1.375,
+        'sedang' => 1.55,
+        'berat'  => 1.725,
+    ];
+
+    // Nilai kosong atau tidak dikenal dianggap 'sedang', sama dengan default form input
+    public static function tingkatAktivitas(?string $aktivitas): string
     {
-        // Form sekarang menyimpan jenis_kelamin ('Laki-laki'/'Perempuan'); gender adalah kolom lama
-        $kelamin = strtolower((string) ($data->jenis_kelamin ?: $data->gender));
-        if (! $data->umur || $kelamin === '') {
-            return null;
-        }
+        $tingkat = strtolower(trim((string) $aktivitas));
 
-        $bmr = 10 * $data->berat_badan + 6.25 * $data->tinggi_badan - 5 * $data->umur
-            + (in_array($kelamin, ['laki-laki', 'laki_laki'], true) ? 5 : -161);
+        return array_key_exists($tingkat, self::FAKTOR_AKTIVITAS) ? $tingkat : 'sedang';
+    }
 
-        // shortcut: faktor aktivitas tetap (ringan), ganti jika gaya hidup dibuat berupa pilihan
-        return (int) round($bmr * 1.375);
+    public static function faktorAktivitas(?string $aktivitas): float
+    {
+        return self::FAKTOR_AKTIVITAS[self::tingkatAktivitas($aktivitas)];
+    }
+
+    // Mifflin-St Jeor x faktor aktivitas mahasiswa. Dipakai halaman riwayat dan rekomendasi menu
+    // supaya target kalori yang tampil sama dengan dasar rekomendasi.
+    public static function kebutuhanKalori(?DataKesehatan $data): int
+    {
+        $berat  = (float) ($data->berat_badan ?? 60);
+        $tinggi = (float) ($data->tinggi_badan ?? 165);
+        $umur   = $data?->tanggal_lahir
+            ? Carbon::parse($data->tanggal_lahir)->age
+            : (int) ($data->umur ?? 20);
+
+        // jenis_kelamin adalah accessor dari kolom gender ('laki_laki'/'perempuan')
+        $offsetGender = $data?->jenis_kelamin === 'Perempuan' ? -161 : 5;
+        $bmr = 10 * $berat + 6.25 * $tinggi - 5 * $umur + $offsetGender;
+
+        return max((int) round($bmr * self::faktorAktivitas($data?->aktivitas_harian)), 1200);
     }
 
     public static function alergi(?string $teks): array

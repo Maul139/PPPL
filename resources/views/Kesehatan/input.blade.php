@@ -6,7 +6,7 @@
     $tabAwal = $activeTab ?? 'profil';
     $tglLahirDefault = old('tanggal_lahir', $terbaru?->tanggal_lahir ? \Carbon\Carbon::parse($terbaru->tanggal_lahir)->format('Y-m-d') : '');
     $genderDefault = old('jenis_kelamin', $terbaru->jenis_kelamin ?? 'Laki-laki');
-    $aktivitasDefault = old('aktivitas_harian', $terbaru->aktivitas_harian ?? 'sedang');
+    $aktivitasDefault = \App\Support\Rekomendasi::tingkatAktivitas(old('aktivitas_harian', $terbaru->aktivitas_harian ?? 'sedang'));
     $alergiDefault = old('alergi', $terbaru->alergi ?? '');
 @endphp
 

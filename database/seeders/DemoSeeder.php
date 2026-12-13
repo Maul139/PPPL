@@ -49,6 +49,7 @@ class DemoSeeder extends Seeder
         $this->pengingatDanLog($utama, $admin);
         $this->giziTambahan($utama);
         $this->kantinTambahan();
+        $this->pemilikMenu();
         $this->call(FotoMenuSeeder::class);
     }
 
@@ -100,7 +101,7 @@ class DemoSeeder extends Seeder
                     'alergi' => $m['alergi'],
                     'preferensi_makanan' => $m['suka'],
                     'anggaran_makan' => $m['anggaran'],
-                    'aktivitas_harian' => 'sedang',
+                    'aktivitas_harian' => ['ringan', 'sedang', 'berat'][$userId % 3],
                     'kalori_harian' => $kalori,
                     'sarapan_kkal' => (int) ($kalori * 0.25),
                     'siang_kkal' => (int) ($kalori * 0.45),
@@ -209,6 +210,14 @@ class DemoSeeder extends Seeder
                 'status' => 'Terbit',
                 'tanggal_publikasi' => now('Asia/Jakarta')->subDays($i)->toDateString(),
             ]);
+        }
+    }
+
+    // Menu demo dimiliki akun kantin sesuai nama stannya
+    private function pemilikMenu(): void
+    {
+        foreach (['Kantin Pusat ITS' => 'kantin@gmail.com', 'Kantin Sistem Informasi' => 'kantin2@gmail.com', 'Kantin Teknik Kimia' => 'kantin3@gmail.com'] as $stan => $email) {
+            MenuKantin::where('nama_kantin', $stan)->update(['user_id' => User::where('email', $email)->value('id')]);
         }
     }
 

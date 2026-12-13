@@ -7,6 +7,7 @@ use App\Models\DataKesehatan;
 use App\Models\MenuKantin;
 use App\Models\SesiKonsultasi;
 use App\Models\User;
+use App\Support\Rekomendasi;
 use Illuminate\Support\Facades\Auth;
 
 class GiziController extends Controller
@@ -33,11 +34,19 @@ class GiziController extends Controller
             $kalimat[] = $insight['beralergi'].'% mahasiswa memiliki alergi makanan';
         }
 
+        // Sebaran tingkat aktivitas dari catatan terbaru tiap mahasiswa; kosong dihitung 'sedang' seperti rumus kalori
+        $aktivitas = collect(Rekomendasi::FAKTOR_AKTIVITAS)->map(fn () => 0)
+            ->merge($riwayatMahasiswa->unique('user_id')->countBy(fn ($d) => Rekomendasi::tingkatAktivitas($d->aktivitas_harian)));
+        $totalAktivitas = $aktivitas->sum();
+        if ($totalAktivitas > 0 && $aktivitas['ringan'] > 0) {
+            $kalimat[] = round($aktivitas['ringan'] / $totalAktivitas * 100).'% mahasiswa beraktivitas ringan';
+        }
+
         // Rata-rata IMT seluruh mahasiswa per bulan (FR-28)
         $tren = $terukur->groupBy(fn ($d) => \Carbon\Carbon::parse($d->tanggal_input)->format('Y-m'))
             ->map(fn ($g) => round($g->avg->imt, 1))->sortKeys();
 
-        return view('Gizi.dashboard', compact('riwayatMahasiswa', 'statusGizi', 'insight', 'kalimat', 'tren'));
+        return view('Gizi.dashboard', compact('riwayatMahasiswa', 'statusGizi', 'insight', 'kalimat', 'tren', 'aktivitas', 'totalAktivitas'));
     }
 
     public function progres(int $id)
@@ -69,5 +78,28 @@ class GiziController extends Controller
         MenuKantin::findOrFail($id)->update($validated + ['tanggal_verifikasi' => now()->toDateString()]);
 
         return back()->with('success', 'Verifikasi menu berhasil disimpan!');
+    }
+
+    // Akun kantin yang daftar sendiri menunggu verifikasi ahli gizi sebelum bisa login
+    public function akunKantin()
+    {
+        $akun = User::where('role', 'kantin')->orderByDesc('created_at')->get();
+        [$terverifikasi, $menunggu] = $akun->partition(fn ($u) => $u->status_verifikasi === 'Terverifikasi');
+
+        return view('Gizi.akun_kantin', compact('menunggu', 'terverifikasi'));
+    }
+
+    public function verifikasiKantin(Request $request, int $id)
+    {
+        $validated = $request->validate([
+            'status_verifikasi' => 'required|in:Terverifikasi,Menunggu Verifikasi',
+        ]);
+
+        $akun = User::where('role', 'kantin')->findOrFail($id);
+        $akun->forceFill($validated)->save();
+
+        return back()->with('success', $validated['status_verifikasi'] === 'Terverifikasi'
+            ? "Akun kantin {$akun->name} terverifikasi dan sudah bisa login."
+            : "Verifikasi akun kantin {$akun->name} dicabut.");
     }
 }

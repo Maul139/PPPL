@@ -35,7 +35,7 @@ class ApplicationFlowTest extends TestCase
 
         $this->assertDatabaseHas('data_kesehatans', ['umur' => 21, 'gender' => 'perempuan']);
         $this->get('/kesehatan/riwayat')->assertOk()->assertSee('21.5');
-        $this->get('/kesehatan/export-pdf')->assertOk();
+        $this->get('/kesehatan/export-pdf')->assertNotFound();
         $this->get('/kesehatan/kantin?kategori=makanan')->assertOk();
         $this->get('/admin/dashboard')->assertRedirect(route('kesehatan.index'));
         $this->post('/logout')->assertRedirect(route('landing'));

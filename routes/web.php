@@ -74,8 +74,6 @@ Route::middleware(['auth', 'catat'])->group(function () {
         Route::post('/pengingat', [NotifikasiController::class, 'store'])->name('notifikasi.store');
         Route::patch('/pengingat/{id}', [NotifikasiController::class, 'toggle'])->whereNumber('id')->name('notifikasi.toggle');
         Route::delete('/pengingat/{id}', [NotifikasiController::class, 'destroy'])->whereNumber('id')->name('notifikasi.destroy');
-
-        Route::get('/kesehatan/export-pdf', [DataKesehatanController::class, 'exportPdf'])->name('kesehatan.pdf');
     });
 
     // Route khusus Ahli Gizi
@@ -93,6 +91,9 @@ Route::middleware(['auth', 'catat'])->group(function () {
 
         Route::get('/gizi/menu-kantin', [GiziController::class, 'menuKantin'])->name('gizi.menu.index');
         Route::patch('/gizi/menu-kantin/{id}/verifikasi', [GiziController::class, 'verifikasiMenu'])->whereNumber('id')->name('gizi.menu.verifikasi');
+
+        Route::get('/gizi/akun-kantin', [GiziController::class, 'akunKantin'])->name('gizi.kantin.index');
+        Route::patch('/gizi/akun-kantin/{id}/verifikasi', [GiziController::class, 'verifikasiKantin'])->whereNumber('id')->name('gizi.kantin.verifikasi');
     });
 
     // Route khusus Admin

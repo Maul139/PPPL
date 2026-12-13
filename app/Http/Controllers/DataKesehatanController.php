@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\DataKesehatan;
 use App\Models\MenuKantin;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use App\Models\RekomendasiMenu;
 use App\Support\Rekomendasi;
@@ -39,20 +38,8 @@ class DataKesehatanController extends Controller
         }
         $riwayatGrafik = $koleksiGrafik->reverse()->values();
 
-        // Hitung BMR Mifflin-St Jeor & target kalori harian
-        $berat  = (float) ($terbaru->berat_badan ?? 60);
-        $tinggi = (float) ($terbaru->tinggi_badan ?? 165);
-        $umur   = $terbaru?->tanggal_lahir
-            ? Carbon::parse($terbaru->tanggal_lahir)->age
-            : (int) ($terbaru->umur ?? 20);
-
-        $faktorAktivitas = match ($terbaru->aktivitas_harian ?? 'sedang') {
-            'ringan' => 1.375,
-            'berat'  => 1.725,
-            default  => 1.55,
-        };
-        $offsetGender = ($terbaru->jenis_kelamin ?? 'Laki-laki') === 'Perempuan' ? -161 : 5;
-        $targetKalori = (int) round(((10 * $berat) + (6.25 * $tinggi) - (5 * $umur) + $offsetGender) * $faktorAktivitas);
+        // Target kalori harian: rumus yang sama dengan dasar rekomendasi menu kantin
+        $targetKalori = Rekomendasi::kebutuhanKalori($terbaru);
 
         $sarapan = (int) ($terbaru->sarapan_kkal ?? 0);
         $siang   = (int) ($terbaru->siang_kkal ?? 0);
@@ -78,7 +65,7 @@ class DataKesehatanController extends Controller
             'riwayatGrafik'      => $riwayatGrafik,
             'rentang'            => $rentang,
             'jenis'              => $jenis,
-            'targetKalori'       => max($targetKalori, 1200),
+            'targetKalori'       => $targetKalori,
             'kaloriTerkonsumsi'  => $kaloriTerkonsumsi,
             'sarapan'            => $sarapan,
             'siang'              => $siang,
@@ -117,7 +104,7 @@ class DataKesehatanController extends Controller
             'jenis_kelamin'      => 'nullable|string|max:20',
             'alergi'             => 'nullable|string|max:255',
             'riwayat_penyakit'   => 'nullable|string|max:500',
-            'aktivitas_harian'   => 'nullable|string|max:100',
+            'aktivitas_harian'   => 'nullable|in:ringan,sedang,berat',
             'preferensi_makanan' => 'nullable|string|max:255',
             'anggaran_makan'     => 'nullable|integer|min:0',
             'kalori_harian'      => 'nullable|integer|min:0|max:10000',
@@ -207,7 +194,7 @@ class DataKesehatanController extends Controller
             'berat_badan'        => 'required|numeric|min:20|max:300',
             'alergi'             => 'nullable|string|max:255',
             'riwayat_penyakit'   => 'nullable|string|max:500',
-            'aktivitas_harian'   => 'nullable|string|max:100',
+            'aktivitas_harian'   => 'nullable|in:ringan,sedang,berat',
             'preferensi_makanan' => 'nullable|string|max:255',
             'anggaran_makan'     => 'nullable|integer|min:0',
             'kalori_harian'      => 'nullable|integer|min:0|max:10000',
@@ -304,8 +291,9 @@ class DataKesehatanController extends Controller
 
         // FR-07/08: daftar diurutkan dari yang paling cocok; tiga teratas yang muat anggaran diberi tanda rekomendasi
         $rekomendasiIds = [];
+        $kebutuhanKalori = $terbaru ? Rekomendasi::kebutuhanKalori($terbaru) : null;
         if ($terbaru) {
-            $kalori = Rekomendasi::kebutuhanKalori($terbaru) ?? (int) ($terbaru->kalori_harian ?: 2000);
+            $kalori = $kebutuhanKalori;
             $pilihan = Rekomendasi::menuHarian($menus, $kalori, $anggaranUser, Rekomendasi::alergi($terbaru->alergi), $terbaru->preferensi_makanan);
             $rekomendasiIds = $pilihan->pluck('id')->all();
 
@@ -338,7 +326,8 @@ class DataKesehatanController extends Controller
             'anggaranUser',
             'tampilSemua',
             'savedIds',
-            'rekomendasiIds'
+            'rekomendasiIds',
+            'kebutuhanKalori'
         ));
     }
 
@@ -382,19 +371,5 @@ class DataKesehatanController extends Controller
             fn ($a) => str_contains(strtolower($m->nama_menu.' '.$m->deskripsi.' '.$m->nilai_gizi), $a))->map('ucfirst')->implode(', ')]);
 
         return view('Kesehatan.kantin', compact('menus', 'historiMenu', 'kategori', 'alergiMenu'));
-    }
-
-    public function exportPdf()
-    {
-        $riwayat = DataKesehatan::where('user_id', Auth::id())
-            ->orderByDesc('created_at')
-            ->get();
-
-        $pdf = Pdf::loadView('Kesehatan.pdf', [
-            'user'    => Auth::user(),
-            'riwayat' => $riwayat,
-        ]);
-
-        return $pdf->download('laporan-kesehatan-' . Auth::id() . '.pdf');
     }
 }

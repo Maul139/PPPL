@@ -24,6 +24,23 @@
     </div>
 
     <div class="card">
+        <h2 class="text-sm font-extrabold text-stone-900 mb-3">Analisis Tingkat Aktivitas Mahasiswa</h2>
+        @if($totalAktivitas > 0)
+            <p class="mb-3">
+                Dari catatan terbaru {{ $totalAktivitas }} mahasiswa:
+                @foreach($aktivitas as $tingkat => $jumlah)
+                    <span class="font-semibold">{{ ucfirst($tingkat) }} {{ $jumlah }} ({{ round($jumlah / $totalAktivitas * 100) }}%)</span>@if(! $loop->last), @endif
+                @endforeach
+            </p>
+            <div class="relative h-56">
+                <canvas id="chartAktivitas" aria-label="Sebaran tingkat aktivitas mahasiswa" role="img"></canvas>
+            </div>
+        @else
+            <p class="text-gray-400">Belum ada data aktivitas mahasiswa.</p>
+        @endif
+    </div>
+
+    <div class="card">
         <h2 class="text-sm font-extrabold text-stone-900 mb-4">Rekam Kesehatan Mahasiswa</h2>
 
         <div class="overflow-x-auto">
@@ -66,8 +83,10 @@
     </div>
 </div>
 
-@if($insight)
+@if($insight || $totalAktivitas > 0)
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+@endif
+@if($insight)
 <script>
     new Chart(document.getElementById('chartStatusGizi'), {
         type: 'doughnut',
@@ -84,6 +103,28 @@
             datasets: [{ label: 'Rata-rata IMT', data: @json($tren->values()), borderColor: '#305048', tension: 0.3 }]
         },
         options: { plugins: { title: { display: true, text: 'Tren Rata-rata IMT per Bulan' }, legend: { display: false } } }
+    });
+</script>
+@endif
+@if($totalAktivitas > 0)
+<script>
+    new Chart(document.getElementById('chartAktivitas'), {
+        type: 'bar',
+        data: {
+            labels: ['Ringan (x1.375)', 'Sedang (x1.55)', 'Berat (x1.725)'],
+            datasets: [{
+                label: 'Jumlah mahasiswa',
+                data: @json($aktivitas->values()),
+                backgroundColor: ['#EFD1A9', '#305048', '#D97706'],
+                borderRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { title: { display: true, text: 'Sebaran Tingkat Aktivitas (catatan terbaru)' }, legend: { display: false } },
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
     });
 </script>
 @endif

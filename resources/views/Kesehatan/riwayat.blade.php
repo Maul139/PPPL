@@ -62,9 +62,6 @@
 <section class="card">
     <div class="flex items-center justify-between mb-3">
         <h3 class="text-xs font-extrabold uppercase tracking-wider text-stone-700">Services</h3>
-        <a href="{{ route('kesehatan.pdf') }}" class="text-[11px] font-bold hover:underline" style="color: #305048;">
-            Unduh Laporan PDF ↓
-        </a>
     </div>
 
     <div class="grid grid-cols-3 sm:grid-cols-6 gap-3 text-center">
@@ -248,17 +245,22 @@
         </div>
     @else
         <div class="grid grid-cols-1 {{ $jenis === 'semua' ? 'md:grid-cols-2' : '' }} gap-4">
+            {{-- Wadah tinggi tetap + min-w-0: canvas tidak melebar/menumpuk di grid 2 kolom --}}
             @if($jenis === 'semua' || $jenis === 'berat_imt')
-                <div class="p-3.5 rounded-2xl bg-stone-50 border border-stone-200/70">
+                <div class="min-w-0 p-3.5 rounded-2xl bg-stone-50 border border-stone-200/70">
                     <h4 class="text-[11px] font-extrabold text-stone-700 mb-2">Tren Berat Badan (kg) &amp; IMT</h4>
-                    <canvas id="chartBeratImt" height="170"></canvas>
+                    <div class="relative h-64 w-full">
+                        <canvas id="chartBeratImt"></canvas>
+                    </div>
                 </div>
             @endif
 
             @if($jenis === 'semua' || $jenis === 'energi_kalori')
-                <div class="p-3.5 rounded-2xl bg-stone-50 border border-stone-200/70">
+                <div class="min-w-0 p-3.5 rounded-2xl bg-stone-50 border border-stone-200/70">
                     <h4 class="text-[11px] font-extrabold text-stone-700 mb-2">Tren Energi Harian (1–10) &amp; Kalori (kkal)</h4>
-                    <canvas id="chartEnergiKalori" height="170"></canvas>
+                    <div class="relative h-64 w-full">
+                        <canvas id="chartEnergiKalori"></canvas>
+                    </div>
                 </div>
             @endif
         </div>
@@ -408,43 +410,59 @@
 @if($riwayatGrafik->isNotEmpty())
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
+    // Nilai kosong dikirim sebagai null (bukan 0) agar tidak tergambar sebagai penurunan palsu
     const labels = @json($riwayatGrafik->map(fn($r) => $r->created_at?->format('d M') ?? '-'));
-    const dataBerat = @json($riwayatGrafik->pluck('berat_badan'));
-    const dataImt = @json($riwayatGrafik->pluck('imt'));
-    const dataKalori = @json($riwayatGrafik->map(fn($r) => $r->kalori_harian ?? 0));
-    const dataEnergi = @json($riwayatGrafik->map(fn($r) => $r->energi_harian ?? 0));
+    const dataBerat = @json($riwayatGrafik->map(fn($r) => $r->berat_badan !== null ? (float) $r->berat_badan : null));
+    const dataImt = @json($riwayatGrafik->map(fn($r) => $r->imt > 0 ? $r->imt : null));
+    const dataKalori = @json($riwayatGrafik->map(fn($r) => $r->kalori_harian));
+    const dataEnergi = @json($riwayatGrafik->map(fn($r) => $r->energi_harian));
+
+    const opsiDasar = {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { labels: { font: { size: 11 } } } }
+    };
 
     const elBerat = document.getElementById('chartBeratImt');
     if (elBerat) {
+        // Berat dan IMT punya satuan berbeda: masing-masing di sumbu Y sendiri, tanpa area fill yang menutupi garis IMT
         new Chart(elBerat, {
             type: 'line',
             data: {
                 labels,
                 datasets: [
-                    { label: 'Berat Badan (kg)', data: dataBerat, borderColor: '#305048', backgroundColor: 'rgba(48,80,72,0.12)', tension: 0.35, fill: true },
-                    { label: 'IMT', data: dataImt, borderColor: '#D97706', backgroundColor: 'transparent', tension: 0.35 }
+                    { label: 'Berat Badan (kg)', data: dataBerat, borderColor: '#305048', backgroundColor: '#305048', tension: 0.35, fill: false, spanGaps: true, yAxisID: 'y', order: 2 },
+                    { label: 'IMT', data: dataImt, borderColor: '#D97706', backgroundColor: '#D97706', borderDash: [6, 4], tension: 0.35, fill: false, spanGaps: true, yAxisID: 'y1', order: 1 }
                 ]
             },
-            options: { responsive: true, plugins: { legend: { labels: { font: { size: 11 } } } } }
+            options: {
+                ...opsiDasar,
+                scales: {
+                    y: { position: 'left', title: { display: true, text: 'kg' } },
+                    y1: { position: 'right', title: { display: true, text: 'IMT' }, grid: { drawOnChartArea: false } }
+                }
+            }
         });
     }
 
     const elEnergi = document.getElementById('chartEnergiKalori');
     if (elEnergi) {
+        // order lebih kecil digambar paling atas: garis energi selalu di depan batang kalori
         new Chart(elEnergi, {
             type: 'bar',
             data: {
                 labels,
                 datasets: [
-                    { label: 'Asupan Kalori (kkal)', data: dataKalori, backgroundColor: '#EFD1A9', borderRadius: 6, yAxisID: 'y' },
-                    { label: 'Tingkat Energi (1-10)', data: dataEnergi, type: 'line', borderColor: '#305048', tension: 0.35, yAxisID: 'y1' }
+                    { label: 'Asupan Kalori (kkal)', data: dataKalori, backgroundColor: '#EFD1A9', borderRadius: 6, yAxisID: 'y', order: 2 },
+                    { label: 'Tingkat Energi (1-10)', data: dataEnergi, type: 'line', borderColor: '#305048', backgroundColor: '#305048', tension: 0.35, spanGaps: true, yAxisID: 'y1', order: 1 }
                 ]
             },
             options: {
-                responsive: true,
+                ...opsiDasar,
                 scales: {
-                    y: { beginAtZero: true, position: 'left' },
-                    y1: { beginAtZero: true, max: 10, position: 'right', grid: { drawOnChartArea: false } }
+                    y: { beginAtZero: true, position: 'left', title: { display: true, text: 'kkal' } },
+                    y1: { beginAtZero: true, min: 0, max: 10, position: 'right', title: { display: true, text: 'Energi' }, grid: { drawOnChartArea: false } }
                 }
             }
         });

@@ -102,11 +102,15 @@
                 @endif
 
                 <div class="flex justify-end pt-2 border-t border-stone-100">
-                    <form action="{{ route('kantin.menu.destroy', $menu->id) }}" method="POST" onsubmit="return confirm('Hapus menu ini?')">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" class="text-rose-600 hover:underline text-xs font-bold">Hapus Menu</button>
-                    </form>
+                    @if($menu->milik(auth()->user()))
+                        <form action="{{ route('kantin.menu.destroy', $menu->id) }}" method="POST" onsubmit="return confirm('Hapus menu ini?')">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="text-rose-600 hover:underline text-xs font-bold">Hapus Menu</button>
+                        </form>
+                    @else
+                        <span class="text-[11px] text-stone-400">Milik {{ $menu->pemilik?->name ?? 'kantin lain' }}</span>
+                    @endif
                 </div>
             </div>
         @empty

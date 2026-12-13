@@ -10,6 +10,9 @@
                 <h2 class="text-base font-extrabold text-stone-900">Mau makan apa hari ini?</h2>
                 <p class="text-[11px] text-stone-500">
                     Disesuaikan otomatis dengan profil kesehatan
+                    @if($kebutuhanKalori)
+                        • <span class="font-bold" style="color: #305048;">Target {{ number_format($kebutuhanKalori) }} kkal/hari (aktivitas {{ \App\Support\Rekomendasi::tingkatAktivitas($terbaru->aktivitas_harian) }})</span>
+                    @endif
                     @if($terbaru?->alergi && $terbaru->alergi !== '-')
                         • <span class="font-bold text-rose-700">Bebas alergi: {{ $terbaru->alergi }}</span>
                     @endif

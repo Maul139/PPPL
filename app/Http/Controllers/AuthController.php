@@ -34,11 +34,12 @@ class AuthController extends Controller
 
         if (Auth::attempt($credentials)) {
             if (! Auth::user()->bolehMasuk()) {
+                $pesan = Auth::user()->role === 'kantin' && Auth::user()->status_verifikasi !== 'Terverifikasi'
+                    ? 'Akun kantin belum diverifikasi Ahli Gizi. Tunggu verifikasi sebelum login.'
+                    : 'Akun belum terverifikasi atau dinonaktifkan. Hubungi Admin.';
                 Auth::logout();
 
-                return back()->withErrors([
-                    'email' => 'Akun belum terverifikasi atau dinonaktifkan. Hubungi Admin.',
-                ])->onlyInput('email');
+                return back()->withErrors(['email' => $pesan])->onlyInput('email');
             }
 
             $request->session()->regenerate();
@@ -88,18 +89,16 @@ class AuthController extends Controller
             'peran'    => $peranMap[$request->role] ?? 'Mahasiswa',
         ]);
 
-        if ($user->role === 'ahli_gizi') {
+        // Ahli gizi diverifikasi admin, akun kantin diverifikasi ahli gizi
+        $pemverifikasi = ['ahli_gizi' => 'admin', 'kantin' => 'Ahli Gizi'];
+        if (isset($pemverifikasi[$user->role])) {
             $user->forceFill(['status_verifikasi' => 'Menunggu Verifikasi'])->save();
 
-            return redirect()->route('login.role', 'ahli_gizi')
-                ->with('success', 'Registrasi berhasil. Tunggu verifikasi admin sebelum login.');
+            return redirect()->route('login.role', $user->role)
+                ->with('success', 'Registrasi berhasil. Tunggu verifikasi '.$pemverifikasi[$user->role].' sebelum login.');
         }
 
         Auth::login($user);
-
-        if ($user->role === 'kantin') {
-            return redirect()->route('kantin.dashboard');
-        }
 
         return redirect()->route('kesehatan.create');
     }

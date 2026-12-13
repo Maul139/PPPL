@@ -189,6 +189,13 @@
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>',
                 ],
                 [
+                    'label'  => 'Akun Kantin',
+                    'route'  => 'gizi.kantin.index',
+                    'active' => request()->routeIs('gizi.kantin.*'),
+                    'mobile' => true,
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/>',
+                ],
+                [
                     'label'  => 'Edukasi Gizi',
                     'route'  => 'edukasi.index',
                     'active' => request()->routeIs('edukasi.*'),

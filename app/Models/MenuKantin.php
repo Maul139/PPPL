@@ -13,6 +13,7 @@ class MenuKantin extends Model
     protected $table = 'menu_kantins';
 
     protected $fillable = [
+        'user_id',
         'nama_menu',
         'kategori',
         'kalori',
@@ -26,6 +27,17 @@ class MenuKantin extends Model
         'ulasan_gizi',
         'foto',
     ];
+
+    // Akun kantin pemilik menu
+    public function pemilik()
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function milik(?User $user): bool
+    {
+        return $user !== null && $this->user_id !== null && (int) $this->user_id === (int) $user->id;
+    }
 
     protected static function booted(): void
     {

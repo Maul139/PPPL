@@ -102,7 +102,7 @@ class FiturLengkapTest extends TestCase
 
     public function test_menu_recommendation_respects_allergy_and_budget(): void
     {
-        $data = new DataKesehatan(['umur' => 20, 'gender' => 'laki_laki', 'berat_badan' => 60, 'tinggi_badan' => 170]);
+        $data = new DataKesehatan(['umur' => 20, 'gender' => 'laki_laki', 'berat_badan' => 60, 'tinggi_badan' => 170, 'aktivitas_harian' => 'ringan']);
         $this->assertSame(2155, Rekomendasi::kebutuhanKalori($data)); // BMR 1567.5 x 1.375 dibulatkan
     }
 
