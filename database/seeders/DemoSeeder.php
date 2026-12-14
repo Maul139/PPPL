@@ -9,7 +9,6 @@ use App\Models\KontenEdukasi;
 use App\Models\LogAudit;
 use App\Models\MenuKantin;
 use App\Models\PesanKonsultasi;
-use App\Models\RekomendasiMenu;
 use App\Models\SesiKonsultasi;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -44,11 +43,11 @@ class DemoSeeder extends Seeder
 
         $this->dataKesehatan($mahasiswa);
         $this->menuKantin();
-        $this->riwayatRekomendasi($utama);
         $this->edukasi($gizi, $utama);
         $this->pengingatDanLog($utama, $admin);
         $this->giziTambahan($utama);
         $this->kantinTambahan();
+        MenuKantin::pasangPemilik();
         $this->call(FotoMenuSeeder::class);
     }
 
@@ -105,7 +104,6 @@ class DemoSeeder extends Seeder
                     'sarapan_kkal' => (int) ($kalori * 0.25),
                     'siang_kkal' => (int) ($kalori * 0.45),
                     'malam_kkal' => (int) ($kalori * 0.30),
-                    'energi_harian' => 5 + ($k + $userId) % 5,
                 ];
 
                 DataKesehatan::unguarded(fn () => DataKesehatan::updateOrCreate(
@@ -145,18 +143,6 @@ class DemoSeeder extends Seeder
                 'tanggal_verifikasi' => $status === 'Menunggu Verifikasi' ? null : now()->subDays($i)->toDateString(),
                 'ulasan_gizi' => $ulasan,
             ]);
-        }
-    }
-
-    // Histori rekomendasi menu (FR-41) untuk mahasiswa utama: tiga menu terverifikasi pada tiga hari berbeda
-    private function riwayatRekomendasi(User $mahasiswa): void
-    {
-        foreach (['Nasi Merah Ayam Panggang' => 1, 'Pecel Sayur Tempe' => 3, 'Jus Alpukat Tanpa Gula' => 6] as $nama => $hariLalu) {
-            $menu = MenuKantin::where('nama_menu', $nama)->firstOrFail();
-            RekomendasiMenu::updateOrCreate(
-                ['mahasiswa_id' => $mahasiswa->id, 'menu_id' => $menu->id, 'tanggal_pembuatan' => now('Asia/Jakarta')->subDays($hariLalu)->toDateString()],
-                ['kebutuhan_kalori' => 1900, 'nilai_gizi' => $menu->nilai_gizi, 'estimasi_biaya' => $menu->harga, 'kesesuaian_alergi' => 'Bebas dari: Udang', 'kesesuaian_preferensi' => 'Rendah gula'],
-            );
         }
     }
 

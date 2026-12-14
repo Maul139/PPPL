@@ -47,7 +47,7 @@
                 {{ $artikelTerbaru->judul ?? 'Pola Makan Seimbang untuk Mahasiswa Aktif' }}
             </h2>
             <p class="text-[11px] text-stone-700 line-clamp-1 mt-0.5">
-                {{ $artikelTerbaru->konten ?? 'Pelajari cara menjaga asupan protein, serat, dan energi harian di sela jadwal kuliah.' }}
+                {{ $artikelTerbaru->konten ?? 'Pelajari cara menjaga asupan protein dan serat harian di sela jadwal kuliah.' }}
             </p>
         </div>
     </div>
@@ -62,9 +62,6 @@
 <section class="card">
     <div class="flex items-center justify-between mb-3">
         <h3 class="text-xs font-extrabold uppercase tracking-wider text-stone-700">Services</h3>
-        <a href="{{ route('kesehatan.pdf') }}" class="text-[11px] font-bold hover:underline" style="color: #305048;">
-            Unduh Laporan PDF ↓
-        </a>
     </div>
 
     <div class="grid grid-cols-3 sm:grid-cols-6 gap-3 text-center">
@@ -85,7 +82,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
                 </svg>
             </div>
-            <span class="text-[11px] font-bold text-stone-700">Input Data</span>
+            <span class="text-[11px] font-bold text-stone-700">Input Harian</span>
         </a>
 
         <a href="{{ route('kesehatan.rekomendasi') }}" class="group flex flex-col items-center gap-1.5">
@@ -224,18 +221,18 @@
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
             <h3 class="text-sm font-extrabold text-stone-900">Pelacakan Kesehatan Visual</h3>
-            <p class="text-[11px] text-stone-500">Tren berat badan, IMT, asupan kalori, dan tingkat energi harian.</p>
+            <p class="text-[11px] text-stone-500">Tren berat badan, IMT, dan asupan kalori harian.</p>
         </div>
 
         <form method="GET" action="{{ route('kesehatan.index') }}" class="flex flex-wrap items-center gap-2">
             <select name="jenis" onchange="this.form.submit()" class="bg-stone-100 border border-stone-200 rounded-xl px-3 py-1.5 text-[11px] font-bold text-stone-700">
                 <option value="semua" {{ $jenis === 'semua' ? 'selected' : '' }}>Semua Grafik</option>
                 <option value="berat_imt" {{ $jenis === 'berat_imt' ? 'selected' : '' }}>Berat Badan &amp; IMT</option>
-                <option value="energi_kalori" {{ $jenis === 'energi_kalori' ? 'selected' : '' }}>Energi Harian &amp; Kalori</option>
+                <option value="kalori" {{ $jenis === 'kalori' ? 'selected' : '' }}>Asupan Kalori</option>
             </select>
 
             <select name="rentang" onchange="this.form.submit()" class="bg-stone-100 border border-stone-200 rounded-xl px-3 py-1.5 text-[11px] font-bold text-stone-700">
-                <option value="7" {{ $rentang === '7' ? 'selected' : '' }}>7 Entri Terakhir</option>
+                <option value="7" {{ $rentang === '7' ? 'selected' : '' }}>7 Hari Tercatat Terakhir</option>
                 <option value="30" {{ $rentang === '30' ? 'selected' : '' }}>30 Hari Terakhir</option>
                 <option value="all" {{ $rentang === 'all' ? 'selected' : '' }}>Semua Riwayat</option>
             </select>
@@ -247,20 +244,21 @@
             Belum ada data historis, silakan input data kesehatan terlebih dahulu.
         </div>
     @else
-        <div class="grid grid-cols-1 {{ $jenis === 'semua' ? 'md:grid-cols-2' : '' }} gap-4">
-            @if($jenis === 'semua' || $jenis === 'berat_imt')
-                <div class="p-3.5 rounded-2xl bg-stone-50 border border-stone-200/70">
-                    <h4 class="text-[11px] font-extrabold text-stone-700 mb-2">Tren Berat Badan (kg) &amp; IMT</h4>
-                    <canvas id="chartBeratImt" height="170"></canvas>
-                </div>
-            @endif
-
-            @if($jenis === 'semua' || $jenis === 'energi_kalori')
-                <div class="p-3.5 rounded-2xl bg-stone-50 border border-stone-200/70">
-                    <h4 class="text-[11px] font-extrabold text-stone-700 mb-2">Tren Energi Harian (1–10) &amp; Kalori (kkal)</h4>
-                    <canvas id="chartEnergiKalori" height="170"></canvas>
-                </div>
-            @endif
+        @php
+            $grafik = [
+                'chartBerat'  => ['berat_imt', 'Berat Badan (kg) & IMT'],
+                'chartKalori' => ['kalori', 'Asupan Kalori per Hari (kkal)'],
+            ];
+        @endphp
+        <div class="grid grid-cols-1 gap-4">
+            @foreach($grafik as $id => [$kelompok, $judul])
+                @if($jenis === 'semua' || $jenis === $kelompok)
+                    <div class="p-3.5 rounded-2xl bg-stone-50 border border-stone-200/70">
+                        <h4 class="text-[11px] font-extrabold text-stone-700 mb-2">{{ $judul }}</h4>
+                        <div class="relative h-56"><canvas id="{{ $id }}"></canvas></div>
+                    </div>
+                @endif
+            @endforeach
         </div>
     @endif
 </section>
@@ -302,7 +300,7 @@
                 <!-- Header Kartu: Tanggal & Badge IMT -->
                 <div class="flex items-center justify-between gap-2 pb-2 border-b border-stone-200/70">
                     <span class="text-xs font-extrabold text-stone-900">
-                        {{ $item->created_at?->format('d M Y') }}
+                        {{ \Carbon\Carbon::parse($item->tanggal_input ?? $item->created_at)->format('d M Y') }}
                     </span>
                     <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold"
                           style="background-color: #EFD1A9; color: #305048;">
@@ -325,9 +323,9 @@
                     </div>
 
                     <div class="col-span-2 bg-white rounded-xl p-2.5 border border-stone-100">
-                        <span class="block text-[10px] text-stone-400 font-semibold">Kalori &amp; Energi</span>
+                        <span class="block text-[10px] text-stone-400 font-semibold">Kalori Harian</span>
                         <span class="font-extrabold text-stone-800">
-                            {{ $item->kalori_harian ?? '-' }} kkal • Energi {{ $item->energi_harian ?? '-' }}/10
+                            {{ $item->kalori_harian ?? '-' }} kkal
                         </span>
                     </div>
                 </div>
@@ -367,7 +365,7 @@
                     <th class="py-2.5 pr-3 whitespace-nowrap">Tanggal</th>
                     <th class="py-2.5 px-3 whitespace-nowrap">BB / TB</th>
                     <th class="py-2.5 px-3 whitespace-nowrap">IMT</th>
-                    <th class="py-2.5 px-3 whitespace-nowrap">Kalori &amp; Energi</th>
+                    <th class="py-2.5 px-3 whitespace-nowrap">Kalori Harian</th>
                     <th class="py-2.5 px-3 whitespace-nowrap">Anggaran</th>
                     <th class="py-2.5 pl-3 text-right whitespace-nowrap">Aksi</th>
                 </tr>
@@ -375,13 +373,13 @@
             <tbody class="divide-y divide-stone-100">
                 @forelse($riwayat as $item)
                     <tr class="hover:bg-stone-50/80 transition">
-                        <td class="py-3 pr-3 font-semibold whitespace-nowrap">{{ $item->created_at?->format('d M Y') }}</td>
+                        <td class="py-3 pr-3 font-semibold whitespace-nowrap">{{ \Carbon\Carbon::parse($item->tanggal_input ?? $item->created_at)->format('d M Y') }}</td>
                         <td class="py-3 px-3 whitespace-nowrap">{{ $item->berat_badan }} kg / {{ $item->tinggi_badan }} cm</td>
                         <td class="py-3 px-3 font-bold whitespace-nowrap" style="color: #305048;">
                             {{ $item->imt }} ({{ $item->kategori_imt }})
                         </td>
                         <td class="py-3 px-3 whitespace-nowrap">
-                            {{ $item->kalori_harian ?? '-' }} kkal • Energi {{ $item->energi_harian ?? '-' }}/10
+                            {{ $item->kalori_harian ?? '-' }} kkal
                         </td>
                         <td class="py-3 px-3 whitespace-nowrap">
                             {{ $item->anggaran_makan ? 'Rp ' . number_format($item->anggaran_makan, 0, ',', '.') : '-' }}
@@ -408,47 +406,28 @@
 @if($riwayatGrafik->isNotEmpty())
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-    const labels = @json($riwayatGrafik->map(fn($r) => $r->created_at?->format('d M') ?? '-'));
-    const dataBerat = @json($riwayatGrafik->pluck('berat_badan'));
-    const dataImt = @json($riwayatGrafik->pluck('imt'));
-    const dataKalori = @json($riwayatGrafik->map(fn($r) => $r->kalori_harian ?? 0));
-    const dataEnergi = @json($riwayatGrafik->map(fn($r) => $r->energi_harian ?? 0));
+    const data = @json($riwayatGrafik);
+    const labels = data.map(d => d.tanggal);
+    const kolom = k => data.map(d => d[k]);
+    const sumbu = (judul, extra = {}) => ({ title: { display: true, text: judul }, ...extra });
 
-    const elBerat = document.getElementById('chartBeratImt');
-    if (elBerat) {
-        new Chart(elBerat, {
-            type: 'line',
-            data: {
-                labels,
-                datasets: [
-                    { label: 'Berat Badan (kg)', data: dataBerat, borderColor: '#305048', backgroundColor: 'rgba(48,80,72,0.12)', tension: 0.35, fill: true },
-                    { label: 'IMT', data: dataImt, borderColor: '#D97706', backgroundColor: 'transparent', tension: 0.35 }
-                ]
-            },
-            options: { responsive: true, plugins: { legend: { labels: { font: { size: 11 } } } } }
-        });
+    function grafik(id, type, datasets, scales) {
+        const el = document.getElementById(id);
+        if (el) new Chart(el, { type, data: { labels, datasets }, options: { maintainAspectRatio: false, spanGaps: true, scales } });
     }
 
-    const elEnergi = document.getElementById('chartEnergiKalori');
-    if (elEnergi) {
-        new Chart(elEnergi, {
-            type: 'bar',
-            data: {
-                labels,
-                datasets: [
-                    { label: 'Asupan Kalori (kkal)', data: dataKalori, backgroundColor: '#EFD1A9', borderRadius: 6, yAxisID: 'y' },
-                    { label: 'Tingkat Energi (1-10)', data: dataEnergi, type: 'line', borderColor: '#305048', tension: 0.35, yAxisID: 'y1' }
-                ]
-            },
-            options: {
-                responsive: true,
-                scales: {
-                    y: { beginAtZero: true, position: 'left' },
-                    y1: { beginAtZero: true, max: 10, position: 'right', grid: { drawOnChartArea: false } }
-                }
-            }
-        });
-    }
+    grafik('chartBerat', 'line', [
+        { label: 'Berat Badan (kg)', data: kolom('berat'), borderColor: '#305048', backgroundColor: '#305048', yAxisID: 'y' },
+        { label: 'IMT', data: kolom('imt'), borderColor: '#D97706', backgroundColor: '#D97706', yAxisID: 'y1' },
+    ], {
+        y: sumbu('kg', { grace: '20%' }),
+        y1: sumbu('IMT', { position: 'right', grace: '60%', grid: { drawOnChartArea: false } }),
+    });
+
+    grafik('chartKalori', 'bar', [
+        { label: 'Asupan Kalori', data: kolom('kalori'), backgroundColor: '#D9A866', borderRadius: 6, maxBarThickness: 48, order: 2 },
+        { label: 'Target', type: 'line', data: labels.map(() => @json($targetKalori)), borderColor: '#305048', borderDash: [6, 4], pointRadius: 0, order: 1 },
+    ], { y: sumbu('kkal', { beginAtZero: true }) });
 </script>
 @endif
 @endsection

@@ -52,7 +52,7 @@ class KonsultasiJamTest extends TestCase
         $kirim()->assertSessionHasNoErrors();
         $this->pada('11:01');
         $kirim()->assertSessionHasErrors('isi');
-        $this->actingAs($mhs)->get(route('konsultasi.show', $sesi->id))->assertSee('Waktu sesi berakhir')->assertDontSee('meet.example');
+        $this->actingAs($mhs)->get(route('konsultasi.show', $sesi->id))->assertSee('Status: Selesai')->assertDontSee('meet.example');
         $this->assertSame(2, $sesi->pesan()->count());
         $catat()->assertSessionHasNoErrors();
         $this->assertSame('Selesai', $sesi->fresh()->status);

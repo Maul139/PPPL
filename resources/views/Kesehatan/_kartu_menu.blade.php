@@ -1,0 +1,36 @@
+<div class="card space-y-2.5">
+    @if($menu->foto)
+        <img src="{{ asset('storage/'.$menu->foto) }}" alt="Foto {{ $menu->nama_menu }}" class="w-full object-cover rounded-xl" style="aspect-ratio: 4 / 3;">
+    @endif
+    <div class="flex items-start justify-between gap-2">
+        <div>
+            <span class="text-[10px] font-extrabold uppercase tracking-wider" style="color: #305048;">
+                {{ $menu->nama_kantin ?? 'Kantin Kampus' }} • {{ $menu->lokasi_kantin ?? 'ITS' }}
+            </span>
+            <h3 class="text-sm font-extrabold text-stone-900 mt-0.5">{{ $menu->nama_menu }}</h3>
+        </div>
+        <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold"
+              style="background-color: #EFD1A9; color: #305048;">
+            {{ $menu->kalori }} kkal
+        </span>
+    </div>
+
+    <p class="text-[11px] text-stone-600"><span class="font-bold">Nilai Gizi:</span> {{ $menu->nilai_gizi ?? '-' }}</p>
+
+    @if($alergiMenu[$menu->id] ?? '')
+        <div class="p-2.5 rounded-xl text-[11px] font-bold bg-rose-100 text-rose-800">
+            ⚠ Mengandung bahan alergi kamu ({{ $alergiMenu[$menu->id] }})
+        </div>
+    @endif
+
+    @if($menu->ulasan_gizi)
+        <div class="p-2.5 rounded-xl text-[11px]" style="background-color: #F6E4CA; color: #305048;">
+            <span class="font-bold">Catatan Ahli Gizi:</span> {{ $menu->ulasan_gizi }}
+        </div>
+    @endif
+
+    <div class="pt-2 border-t border-stone-100 flex items-center justify-between">
+        <span class="text-xs font-extrabold text-stone-900">Rp {{ number_format($menu->harga, 0, ',', '.') }}</span>
+        <span class="text-[10px] font-bold uppercase text-stone-400">{{ $menu->kategori }}</span>
+    </div>
+</div>

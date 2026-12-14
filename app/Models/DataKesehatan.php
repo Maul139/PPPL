@@ -34,7 +34,6 @@ class DataKesehatan extends Model
         'preferensi_makanan',
         'anggaran_makan',
         'kalori_harian',
-        'energi_harian',
         'sarapan_kkal',
         'siang_kkal',
         'malam_kkal',
@@ -72,13 +71,15 @@ class DataKesehatan extends Model
         return 0;
     }
 
+    // Kategori tidak disimpan; selalu dihitung dari IMT
+    public function getKategoriImtAttribute(): ?string
+    {
+        return $this->imt > 0 ? $this->status_gizi : null;
+    }
+
     public function getStatusGiziAttribute()
     {
-        $imt = $this->imt;
-        if ($imt < 18.5) return 'Kurus';
-        if ($imt <= 24.9) return 'Normal';
-        if ($imt <= 29.9) return 'Gemuk';
-        return 'Obesitas';
+        return \App\Support\Rekomendasi::statusGizi((float) $this->imt);
     }
 
     public function user()

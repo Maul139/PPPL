@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\DataKesehatan;
+use App\Models\KontenEdukasi;
 use App\Models\PengaturanNotifikasi;
 use App\Models\SesiKonsultasi;
 use App\Models\User;
@@ -20,6 +21,7 @@ class Pengingat
             $pesan[] = $item->jenis_pengingat.' (pukul '.substr($item->waktu, 0, 5).')';
         }
 
+        SesiKonsultasi::tutupYangLewat();
         foreach (SesiKonsultasi::where('mahasiswa_id', $user->id)->where('status', 'Terjadwal')
             ->whereDate('tanggal', '>=', $kini->toDateString())
             ->whereDate('tanggal', '<=', $kini->copy()->addDay()->toDateString())->get() as $sesi) {
@@ -29,6 +31,10 @@ class Pengingat
         $terakhir = DataKesehatan::where('user_id', $user->id)->max('tanggal_input');
         if (! $terakhir || $terakhir < $kini->copy()->subDays(7)->toDateString()) {
             $pesan[] = 'Perbarui data kesehatanmu.';
+        }
+
+        foreach (KontenEdukasi::belumDilihat($user)->latest('tanggal_publikasi')->get() as $konten) {
+            $pesan[] = 'Konten edukasi baru: '.$konten->judul;
         }
 
         return $pesan;

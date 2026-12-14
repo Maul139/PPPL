@@ -16,6 +16,7 @@ class KonsultasiController extends Controller
         $user = Auth::user();
         $gizi = $user->role === 'ahli_gizi';
         $hariIni = now('Asia/Jakarta')->toDateString();
+        SesiKonsultasi::tutupYangLewat();
 
         $sesi = SesiKonsultasi::with('slot.ahliGizi', 'mahasiswa')
             ->when($gizi,
@@ -28,7 +29,11 @@ class KonsultasiController extends Controller
             ->when($gizi,
                 fn ($q) => $q->where('ahli_gizi_id', $user->id),
                 fn ($q) => $q->where('availability', 'Tersedia'))
-            ->orderBy('tanggal')->orderBy('jam_mulai')->get();
+            ->orderBy('tanggal')->orderBy('jam_mulai')->get()
+            // Hari ini: mahasiswa hanya melihat slot yang belum mulai, ahli gizi yang belum selesai
+            ->filter(fn ($j) => Carbon::parse(Carbon::parse($j->tanggal)->toDateString().' '.($gizi ? $j->jam_selesai : $j->jam_mulai), 'Asia/Jakarta')
+                ->gt(now('Asia/Jakarta')))
+            ->values();
 
         return view('Konsultasi.index', compact('sesi', 'jadwal', 'gizi'));
     }
@@ -40,7 +45,22 @@ class KonsultasiController extends Controller
             'jam_mulai' => 'required|date_format:H:i',
             'jam_selesai' => 'required|date_format:H:i|after:jam_mulai',
             'tautan' => 'nullable|url:http,https|max:255',
+            'durasi' => 'nullable|in:15,30,45,60',
         ]);
+
+        // Rentang panjang dipecah jadi slot satu mahasiswa; sisa yang kurang dari durasi diabaikan
+        $mulai = Carbon::createFromFormat('H:i', $data['jam_mulai']);
+        $selesai = Carbon::createFromFormat('H:i', $data['jam_selesai']);
+        $durasi = (int) ($data['durasi'] ?? $mulai->diffInMinutes($selesai));
+        unset($data['durasi']);
+
+        $slot = [];
+        for ($jam = $mulai->copy(); $jam->copy()->addMinutes($durasi)->lte($selesai); $jam->addMinutes($durasi)) {
+            $slot[] = ['jam_mulai' => $jam->format('H:i:s'), 'jam_selesai' => $jam->copy()->addMinutes($durasi)->format('H:i:s')];
+        }
+        if (! $slot) {
+            return back()->withErrors(['jam_selesai' => 'Rentang waktunya lebih pendek dari durasi per sesi.']);
+        }
 
         $bentrok = JadwalKonsultasi::where('ahli_gizi_id', Auth::id())
             ->whereDate('tanggal', $data['tanggal'])
@@ -51,11 +71,13 @@ class KonsultasiController extends Controller
             return back()->withErrors(['jam_mulai' => 'Jadwal bertabrakan dengan jadwalmu yang lain.']);
         }
 
-        $data['jam_mulai'] .= ':00';
-        $data['jam_selesai'] .= ':00';
-        JadwalKonsultasi::create($data + ['ahli_gizi_id' => Auth::id(), 'availability' => 'Tersedia']);
+        DB::transaction(function () use ($slot, $data) {
+            foreach ($slot as $jam) {
+                JadwalKonsultasi::create($jam + $data + ['ahli_gizi_id' => Auth::id(), 'availability' => 'Tersedia']);
+            }
+        });
 
-        return back()->with('success', 'Jadwal berhasil ditambahkan.');
+        return back()->with('success', count($slot).' slot jadwal berhasil ditambahkan.');
     }
 
     public function destroyJadwal(int $id)
@@ -114,6 +136,7 @@ class KonsultasiController extends Controller
 
     public function show(int $id)
     {
+        SesiKonsultasi::tutupYangLewat();
         $sesi = $this->sesiMilikku($id)->load('slot.ahliGizi', 'mahasiswa', 'catatan', 'pesan.pengirim');
 
         return view('Konsultasi.show', compact('sesi'));

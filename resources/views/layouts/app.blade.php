@@ -54,9 +54,19 @@
             color: #1F2937;
             transition: all .15s;
         }
+        /* Safari mengabaikan padding pada select bawaan, jadi tampilannya disamakan dengan input */
+        select.input {
+            -webkit-appearance: none;
+            appearance: none;
+            padding-right: 2.25rem;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%2357534e'%3E%3Cpath d='M5.5 7.5 10 12l4.5-4.5'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 0.75rem center;
+            background-size: 1rem;
+        }
         .input:focus {
             outline: none;
-            background: #FFFFFF;
+            background-color: #FFFFFF;
             border-color: #305048;
             box-shadow: 0 0 0 2px rgba(48, 80, 72, 0.15);
         }
@@ -145,9 +155,9 @@
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" d="M3 3h18v4H3V3zm2 4h14v12a2 2 0 01-2 2H7a2 2 0 01-2-2V7z"/>',
                 ],
                 [
-                    'label'  => 'Biodata & Input',
-                    'route'  => 'kesehatan.create',
-                    'active' => request()->routeIs('kesehatan.create', 'kesehatan.edit'),
+                    'label'  => 'Biodata',
+                    'route'  => 'kesehatan.biodata',
+                    'active' => request()->routeIs('kesehatan.biodata*'),
                     'mobile' => true,
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>',
                 ],
@@ -229,6 +239,14 @@
                 ],
             ],
         };
+        $navItems[] = [
+            'label'  => 'Bantuan',
+            'route'  => 'bantuan.index',
+            'active' => request()->routeIs('bantuan.*'),
+            'mobile' => false,
+            'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>',
+        ];
+        $jumlahKontenBaru = $role === 'mahasiswa' ? \App\Models\KontenEdukasi::belumDilihat(Auth::user())->count() : 0;
     @endphp
 
     <!-- SIDEBAR KIRI KHUSUS DESKTOP / FULL (Expandable dengan Strip Tiga) -->
@@ -259,6 +277,9 @@
                             {!! $item['icon'] !!}
                         </svg>
                         <span class="sidebar-label truncate">{{ $item['label'] }}</span>
+                        @if($item['route'] === 'edukasi.index' && $jumlahKontenBaru)
+                            <span class="sidebar-label px-1.5 rounded-full bg-rose-600 text-white text-[10px]">{{ $jumlahKontenBaru }}</span>
+                        @endif
                     </a>
                 @endforeach
             </nav>
@@ -295,12 +316,17 @@
                 </div>
 
                 <div class="flex items-center gap-2 shrink-0">
+                    <a href="{{ route('bantuan.index') }}" aria-label="Bantuan" title="Help, FAQ & Helpdesk"
+                       class="w-9 h-9 rounded-full bg-white md:bg-nutri-canvas hover:bg-nutri-beige/70 flex items-center justify-center text-nutri-green font-extrabold transition">?</a>
                     @if($role === 'mahasiswa')
                         <a href="{{ route('notifikasi.index') }}" aria-label="Pengingat & Notifikasi" title="Pengingat & Notifikasi"
-                           class="w-9 h-9 rounded-full bg-white md:bg-nutri-canvas hover:bg-nutri-beige/70 flex items-center justify-center text-nutri-green transition">
+                           class="relative w-9 h-9 rounded-full bg-white md:bg-nutri-canvas hover:bg-nutri-beige/70 flex items-center justify-center text-nutri-green transition">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
                             </svg>
+                            @if($jumlahKontenBaru)
+                                <span class="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">{{ $jumlahKontenBaru }}</span>
+                            @endif
                         </a>
                     @endif
 

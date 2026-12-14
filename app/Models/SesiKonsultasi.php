@@ -39,6 +39,16 @@ class SesiKonsultasi extends Model
         };
     }
 
+    // Tanpa cron: sesi yang waktunya sudah habis ditutup saat daftarnya dibuka.
+    // Ada chat = Selesai, tanpa chat sama sekali = Terlewat.
+    public static function tutupYangLewat(): void
+    {
+        static::with('slot')->where('status', 'Terjadwal')
+            ->whereDate('tanggal', '<=', now('Asia/Jakarta')->toDateString())->get()
+            ->filter(fn (self $s) => $s->fase() === 'lewat')
+            ->each(fn (self $s) => $s->update(['status' => $s->pesan()->exists() ? 'Selesai' : 'Terlewat']));
+    }
+
     // Nama relasi bukan 'jadwal' karena kolom jam sudah memakai nama itu
     public function slot()
     {

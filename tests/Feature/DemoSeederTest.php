@@ -42,7 +42,8 @@ class DemoSeederTest extends TestCase
         $this->assertSame(3, User::where('role', 'ahli_gizi')->count());
         $this->assertSame(3, User::where('role', 'kantin')->count());
         $this->actingAs(User::where('email', 'gizi2@gmail.com')->first())->get(route('konsultasi.index'))->assertOk()->assertSee('Masuk Ruang Chat');
-        $this->actingAs(User::where('email', 'kantin3@gmail.com')->first())->get(route('kantin.dashboard'))->assertSee('Soto Ayam Bening')->assertSee('Kalori terlalu tinggi');
+        $this->actingAs(User::where('email', 'kantin3@gmail.com')->first())->get(route('kantin.dashboard'))->assertSee('Soto Ayam Bening');
+        $this->get(route('kantin.dashboard', ['status' => 'Ditolak']))->assertSee('Kalori terlalu tinggi');
         auth()->logout();
 
         // gizi@gmail.com tidak punya jadwal; mahasiswa utama berkonsultasi dengan Rina dan Budi

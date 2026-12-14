@@ -53,8 +53,8 @@
                     </h3>
                     <p class="text-[11px] text-stone-600 mt-0.5">
                         {{ $dataHariIni
-                            ? 'Asupan kalori dan tingkat energi harian Anda sudah terbarui di grafik.'
-                            : 'Catat berat badan, asupan kalori, dan tingkat energi harian agar rekomendasi tetap akurat.' }}
+                            ? 'Asupan kalori harian Anda sudah terbarui di grafik.'
+                            : 'Catat berat badan dan asupan kalori harian agar rekomendasi tetap akurat.' }}
                     </p>
                 </div>
                 <div>
@@ -96,6 +96,20 @@
             </div>
         </div>
     </section>
+
+    @php
+        $kontenBaru = \App\Models\KontenEdukasi::belumDilihat(Auth::user())->latest('tanggal_publikasi')->get();
+    @endphp
+    @if($kontenBaru->isNotEmpty())
+        <section class="card space-y-2">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-stone-800">Konten Edukasi Baru ({{ $kontenBaru->count() }})</h3>
+            @foreach($kontenBaru as $k)
+                <a href="{{ route('edukasi.index') }}" class="block rounded-2xl border border-amber-900/15 p-3.5 text-xs font-extrabold text-stone-900" style="background-color: #F6E4CA;">
+                    {{ $k->judul }} →
+                </a>
+            @endforeach
+        </section>
+    @endif
 
     <!-- 2. FORM TAMBAH PENGINGAT JADWAL (Sesuai NotifikasiController@store) -->
     <section class="card space-y-3">

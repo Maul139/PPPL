@@ -31,14 +31,16 @@ class FotoMenuSeederTest extends TestCase
         $this->assertSame('menu/upload-asli.jpg', $unggahan->fresh()->foto);
         $this->assertNull($asing->fresh()->foto);
 
-        $this->actingAs(User::factory()->create(['role' => 'kantin']))->get(route('kantin.dashboard'))
+        $kantin = User::factory()->create(['role' => 'kantin']);
+        $soto->update(['user_id' => $kantin->id]);
+        $this->actingAs($kantin)->get(route('kantin.dashboard'))
             ->assertSee('storage/menu/seed-soto-ayam-bening.jpg');
     }
 
     public function test_every_demo_menu_has_a_valid_jpeg(): void
     {
         $berkas = glob(database_path('seeders/images/menu/*.jpg'));
-        $this->assertCount(15, $berkas);
+        $this->assertCount(32, $berkas);
         foreach ($berkas as $f) {
             $this->assertSame('image/jpeg', mime_content_type($f), $f);
             $this->assertLessThan(500_000, filesize($f));

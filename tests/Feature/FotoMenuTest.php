@@ -28,7 +28,7 @@ class FotoMenuTest extends TestCase
             ->assertSessionHasNoErrors();
         $menu = MenuKantin::sole();
         Storage::disk('public')->assertExists($menu->foto);
-        $this->get(route('kantin.dashboard'))->assertSee('storage/'.$menu->foto);
+        $this->get(route('kantin.dashboard', ['status' => 'Menunggu Verifikasi']))->assertSee('storage/'.$menu->foto);
 
         $this->delete(route('kantin.menu.destroy', $menu->id));
         Storage::disk('public')->assertMissing($menu->foto);

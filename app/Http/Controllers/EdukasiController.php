@@ -24,7 +24,11 @@ class EdukasiController extends Controller
             ? $konten->firstWhere('id', (int) $request->query('edit'))
             : null;
 
-        return view('Edukasi.index', compact('konten', 'gizi', 'tersimpan', 'edit'));
+        // Membuka halaman ini menandai semua konten baru sebagai sudah dilihat
+        $baru = $gizi ? [] : KontenEdukasi::belumDilihat(Auth::user())->pluck('id')->all();
+        DB::table('konten_dilihats')->insertOrIgnore(array_map(fn ($id) => ['user_id' => Auth::id(), 'konten_id' => $id], $baru));
+
+        return view('Edukasi.index', compact('konten', 'gizi', 'tersimpan', 'edit', 'baru'));
     }
 
     public function store(Request $request)

@@ -13,6 +13,7 @@ class MenuKantin extends Model
     protected $table = 'menu_kantins';
 
     protected $fillable = [
+        'user_id',
         'nama_menu',
         'kategori',
         'kalori',
@@ -31,5 +32,23 @@ class MenuKantin extends Model
     {
         // File ikut terhapus, dari halaman Kantin maupun Admin
         static::deleted(fn (self $menu) => $menu->foto && Storage::disk('public')->delete($menu->foto));
+    }
+
+    // Menu tanpa pemilik dicocokkan dari nama kantinnya ("Pengelola Kantin X" -> "... X").
+    // Sisanya masuk akun umum "Pengelola Kantin ITS".
+    public static function pasangPemilik(): void
+    {
+        $akun = User::where('role', 'kantin')->orderBy('id')->get();
+        $umum = $akun->firstWhere('name', 'Pengelola Kantin ITS');
+
+        foreach ($akun as $u) {
+            $nama = trim(str_replace(['Pengelola', 'Kantin'], '', $u->name));
+            if ($u->isNot($umum) && $nama !== '') {
+                static::whereNull('user_id')->where('nama_kantin', 'like', "%{$nama}%")->update(['user_id' => $u->id]);
+            }
+        }
+        if ($umum) {
+            static::whereNull('user_id')->update(['user_id' => $umum->id]);
+        }
     }
 }

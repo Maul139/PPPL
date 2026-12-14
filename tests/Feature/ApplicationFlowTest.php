@@ -27,15 +27,15 @@ class ApplicationFlowTest extends TestCase
         ])->assertRedirect(route('kesehatan.create'));
 
         $this->get('/biodata')->assertNotFound();
-        $this->get('/kesehatan/input')->assertOk();
+        $this->get('/kesehatan/input')->assertOk()->assertSee('tinggi_badan')->assertDontSee('tanggal_lahir');
+        $this->get('/kesehatan/biodata')->assertRedirect(route('kesehatan.create'));
         $this->post('/kesehatan/store', ['tinggi_badan' => 0, 'berat_badan' => 62])
             ->assertSessionHasErrors('tinggi_badan');
         $this->post('/kesehatan/store', ['tinggi_badan' => 170, 'berat_badan' => 62, 'tanggal_lahir' => now()->subYears(21)->subDay()->toDateString(), 'jenis_kelamin' => 'Perempuan'])
-            ->assertRedirect(route('kesehatan.index'));
+            ->assertRedirect(route('kesehatan.biodata'));
 
         $this->assertDatabaseHas('data_kesehatans', ['umur' => 21, 'gender' => 'perempuan']);
         $this->get('/kesehatan/riwayat')->assertOk()->assertSee('21.5');
-        $this->get('/kesehatan/export-pdf')->assertOk();
         $this->get('/kesehatan/kantin?kategori=makanan')->assertOk();
         $this->get('/admin/dashboard')->assertRedirect(route('kesehatan.index'));
         $this->post('/logout')->assertRedirect(route('landing'));
@@ -92,7 +92,7 @@ class ApplicationFlowTest extends TestCase
         $this->post('/gizi/rekomendasi/'.$record->id)->assertNotFound();
     }
 
-    public function test_admin_can_manage_menus_but_cannot_register_publicly(): void
+    public function test_admin_has_no_menu_page_and_cannot_register_publicly(): void
     {
         $this->post('/register', [
             'name' => 'Admin',
@@ -110,8 +110,8 @@ class ApplicationFlowTest extends TestCase
         $this->post('/login', ['email' => $admin->email, 'password' => 'password', 'role' => 'admin'])
             ->assertRedirect(route('admin.dashboard'));
         MenuKantin::create(['nama_menu' => "Nasi 'Spesial'", 'kategori' => 'makanan', 'kalori' => 350, 'harga' => 12000]);
-        $this->get('/admin/dashboard')->assertOk()->assertDontSee(route('admin.menu.index'))->assertDontSee('Spesial');
-        $this->get(route('admin.menu.index'))->assertOk()->assertSee('Spesial')->assertDontSee('Tambah Menu')->assertDontSee('Hapus');
+        $this->get('/admin/dashboard')->assertOk()->assertDontSee('Spesial');
+        $this->get('/admin/menu')->assertNotFound();
         $this->post('/admin/menu/store')->assertNotFound();
     }
 
@@ -142,11 +142,25 @@ class ApplicationFlowTest extends TestCase
             'status_verifikasi' => 'Terverifikasi', 'ulasan_gizi' => 'Tinggi serat',
         ])->assertSessionHasNoErrors();
 
+        // Yang sudah diproses pindah ke tab statusnya
+        $this->get(route('gizi.menu.index'))->assertDontSee('Gado Kacang');
+        $this->get(route('gizi.menu.index', ['status' => 'Terverifikasi']))->assertSee('Gado Kacang');
+
         $this->actingAs($student)->get(route('kesehatan.kantin'))
             ->assertSee('Gado Kacang')->assertSee('Tinggi serat')->assertSee('alergi kamu (Kacang)');
         $this->get(route('kesehatan.kantin', ['kategori' => 'minuman']))->assertSee('Menu kantin belum tersedia');
 
-        $this->actingAs($kantin)->put(route('kantin.menu.update', $saved->id), $menu);
+        // Ubah harga saja: tetap terverifikasi. Ubah kalori: dinilai ulang
+        $this->actingAs($kantin)->put(route('kantin.menu.update', $saved->id), ['harga' => 12000] + $menu);
+        $this->assertSame('Terverifikasi', $saved->fresh()->status_verifikasi);
+
+        // Kantin lain tidak bisa melihat, mengubah, atau menghapusnya
+        $this->actingAs(User::factory()->create(['role' => 'kantin']));
+        $this->get(route('kantin.dashboard'))->assertDontSee('Gado Kacang');
+        $this->put(route('kantin.menu.update', $saved->id), $menu)->assertNotFound();
+        $this->delete(route('kantin.menu.destroy', $saved->id))->assertNotFound();
+
+        $this->actingAs($kantin)->put(route('kantin.menu.update', $saved->id), ['kalori' => 350] + $menu);
         $this->assertSame('Menunggu Verifikasi', $saved->fresh()->status_verifikasi);
     }
 }

@@ -4,7 +4,7 @@
 @section('isi')
 @php
     // [CATATAN BELAJAR - FR6] Pisahkan sesi aktif (Terjadwal) dan riwayat (Selesai / Dibatalkan)
-    $sesiAktif = $sesi->where('status', 'Terjadwal');
+    $sesiAktif = $sesi->where('status', 'Terjadwal')->sortBy(fn ($s) => $s->waktuMulai()); // terdekat di atas
     $riwayatSesi = $sesi->where('status', '!=', 'Terjadwal');
 @endphp
 
@@ -17,7 +17,7 @@
                 <h2 class="text-sm font-extrabold text-stone-900">Buka Jadwal Konsultasi Baru</h2>
             </div>
 
-            <form action="{{ route('konsultasi.jadwal.store') }}" method="POST" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
+            <form action="{{ route('konsultasi.jadwal.store') }}" method="POST" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 items-end">
                 @csrf
                 <div>
                     <label class="block text-[11px] font-bold text-stone-600 mb-1">Tanggal *</label>
@@ -30,6 +30,14 @@
                 <div>
                     <label class="block text-[11px] font-bold text-stone-600 mb-1">Jam Selesai *</label>
                     <input class="input" type="time" name="jam_selesai" required>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-stone-600 mb-1">Durasi per Mahasiswa *</label>
+                    <select class="input" name="durasi">
+                        @foreach([15, 30, 45, 60] as $menit)
+                            <option value="{{ $menit }}" @selected($menit === 30)>{{ $menit }} menit</option>
+                        @endforeach
+                    </select>
                 </div>
                 <div>
                     <label class="block text-[11px] font-bold text-stone-600 mb-1">Link Video Call (Opsional)</label>
@@ -188,7 +196,7 @@
     <section class="card space-y-3">
         <div>
             <span class="text-[10px] font-extrabold uppercase tracking-wider" style="color: #305048;">Arsip Sesi</span>
-            <h2 class="text-sm font-extrabold text-stone-900">Riwayat Konsultasi Selesai &amp; Dibatalkan</h2>
+            <h2 class="text-sm font-extrabold text-stone-900">Riwayat Konsultasi</h2>
         </div>
 
         <div class="space-y-2.5">

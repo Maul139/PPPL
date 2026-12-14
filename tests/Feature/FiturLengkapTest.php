@@ -103,7 +103,7 @@ class FiturLengkapTest extends TestCase
     public function test_menu_recommendation_respects_allergy_and_budget(): void
     {
         $data = new DataKesehatan(['umur' => 20, 'gender' => 'laki_laki', 'berat_badan' => 60, 'tinggi_badan' => 170]);
-        $this->assertSame(2155, Rekomendasi::kebutuhanKalori($data)); // BMR 1567.5 x 1.375 dibulatkan
+        $this->assertSame(2430, Rekomendasi::kebutuhanKalori($data)); // BMR 1567.5 x 1.55 (aktivitas sedang) dibulatkan
     }
 
     public function test_recommendation_page_and_dashboards(): void
@@ -117,23 +117,21 @@ class FiturLengkapTest extends TestCase
         foreach ([['Ayam Rebus', 15000], ['Udang Goreng', 1000], ['Steak Mahal', 90000]] as [$nama, $harga]) {
             MenuKantin::create(['nama_menu' => $nama, 'kategori' => 'makanan', 'kalori' => 600, 'harga' => $harga, 'status_verifikasi' => 'Terverifikasi']);
         }
-        $this->get(route('kesehatan.rekomendasi'))->assertSee('Ayam Rebus')->assertDontSee('Udang Goreng')->assertDontSee('Steak Mahal');
-
-        // Tab "Semua Menu" menampilkan seluruh menu yang aman dan muat anggaran, bukan hanya tiga rekomendasi
-        foreach (['Tempe A', 'Tempe B', 'Tempe C', 'Tempe D', 'Tempe E'] as $i => $nama) {
-            MenuKantin::create(['nama_menu' => $nama, 'kategori' => 'makanan', 'kalori' => 300 + $i, 'harga' => 3000, 'status_verifikasi' => 'Terverifikasi']);
+        // Hanya yang aman, muat anggaran, dan muat di sisa kalori (target 2000, sudah makan 1300)
+        \App\Models\DataKesehatan::query()->update(['sarapan_kkal' => 1300, 'kalori_harian' => 1300, 'tanggal_input' => now('Asia/Jakarta')->toDateString()]);
+        foreach ([['Tempe Mini', 'camilan', 100], ['Porsi Jumbo', 'makanan', 900]] as [$nama, $kategori, $kalori]) {
+            MenuKantin::create(['nama_menu' => $nama, 'kategori' => $kategori, 'kalori' => $kalori, 'harga' => 3000, 'status_verifikasi' => 'Terverifikasi']);
         }
-        $halaman = $this->get(route('kesehatan.rekomendasi', ['waktu' => 'semua']));
-        foreach (['Tempe A', 'Tempe B', 'Tempe C', 'Tempe D', 'Tempe E', 'Ayam Rebus'] as $nama) {
-            $halaman->assertSee($nama);
-        }
-        // Tanda rekomendasi maksimal tiga menu, dan totalnya muat anggaran harian Rp 20.000
-        $jumlahTanda = substr_count($halaman->getContent(), '★ Rekomendasi');
-        $this->assertGreaterThanOrEqual(1, $jumlahTanda);
-        $this->assertLessThanOrEqual(3, $jumlahTanda);
+        $this->get(route('kesehatan.rekomendasi', ['q' => 'Tempe']))->assertSee('Ayam Rebus')->assertSee('Tempe Mini')
+            ->assertDontSee('Udang Goreng')->assertDontSee('Steak Mahal')->assertDontSee('Porsi Jumbo')->assertDontSee('name="q"', false);
+        $this->get(route('kesehatan.rekomendasi', ['kategori' => 'camilan']))->assertSee('Tempe Mini')->assertDontSee('Ayam Rebus');
+        // Pencarian hanya ada di katalog
+        $this->get(route('kesehatan.kantin', ['q' => 'tempe']))->assertSee('Tempe Mini')->assertDontSee('Ayam Rebus');
         $this->get(route('kesehatan.index', ['dari' => now()->toDateString()]))->assertOk();
-        $this->get(route('kesehatan.create'))->assertSee('anggaran_makan');
-        $this->get(route('kesehatan.edit', DataKesehatan::sole()->id))->assertOk()->assertSee('preferensi_makanan');
+        $this->get(route('kesehatan.biodata'))->assertSee('anggaran_makan');
+        $this->get(route('kesehatan.edit', DataKesehatan::sole()->id))->assertOk()->assertSee('sarapan_kkal')->assertDontSee('preferensi_makanan');
+        $this->put(route('kesehatan.update', DataKesehatan::sole()->id), ['tinggi_badan' => 160, 'berat_badan' => 55, 'sarapan_kkal' => 300, 'siang_kkal' => 500]);
+        $this->assertSame([800, 'udang'], [(int) DataKesehatan::sole()->kalori_harian, DataKesehatan::sole()->alergi]);
         $this->actingAs($this->user('ahli_gizi'))->get(route('gizi.dashboard'))->assertOk()->assertSee('1 mahasiswa');
     }
 }

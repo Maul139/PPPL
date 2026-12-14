@@ -10,6 +10,7 @@ use App\Http\Controllers\KonsultasiController;
 use App\Http\Controllers\EdukasiController;
 use App\Http\Controllers\NotifikasiController;
 use App\Http\Controllers\KantinController;
+use App\Http\Controllers\BantuanController;
 
 /*
 |--------------------------------------------------------------------------
@@ -43,6 +44,15 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 */
 Route::middleware(['auth', 'catat'])->group(function () {
 
+    // Help, FAQ, dan Helpdesk untuk semua peran
+    Route::middleware(['role:mahasiswa,ahli_gizi,admin,kantin'])->group(function () {
+        Route::get('/bantuan', [BantuanController::class, 'index'])->name('bantuan.index');
+        Route::post('/bantuan', [BantuanController::class, 'store'])->name('bantuan.store');
+        Route::get('/bantuan/{id}', [BantuanController::class, 'show'])->whereNumber('id')->name('bantuan.show');
+        Route::post('/bantuan/{id}/pesan', [BantuanController::class, 'kirimPesan'])->whereNumber('id')->name('bantuan.pesan');
+        Route::patch('/bantuan/{id}/selesai', [BantuanController::class, 'selesai'])->whereNumber('id')->name('bantuan.selesai');
+    });
+
     // Dipakai bersama mahasiswa dan ahli gizi
     Route::middleware(['role:mahasiswa,ahli_gizi'])->group(function () {
         Route::get('/konsultasi', [KonsultasiController::class, 'index'])->name('konsultasi.index');
@@ -54,8 +64,9 @@ Route::middleware(['auth', 'catat'])->group(function () {
 
     // Route khusus Mahasiswa
     Route::middleware(['role:mahasiswa'])->group(function () {
-        Route::post('/kesehatan/rekomendasi/{id}/simpan', [DataKesehatanController::class, 'simpanMenu'])->whereNumber('id')->name('kesehatan.rekomendasi.simpan');
 
+        Route::get('/kesehatan/biodata', [DataKesehatanController::class, 'biodata'])->name('kesehatan.biodata');
+        Route::post('/kesehatan/biodata', [DataKesehatanController::class, 'storeBiodata'])->name('kesehatan.biodata.store');
         Route::get('/kesehatan/input', [DataKesehatanController::class, 'create'])->name('kesehatan.create');
         Route::post('/kesehatan/store', [DataKesehatanController::class, 'store'])->name('kesehatan.store');
         Route::get('/kesehatan/riwayat', [DataKesehatanController::class, 'index'])->name('kesehatan.index');
@@ -74,8 +85,6 @@ Route::middleware(['auth', 'catat'])->group(function () {
         Route::post('/pengingat', [NotifikasiController::class, 'store'])->name('notifikasi.store');
         Route::patch('/pengingat/{id}', [NotifikasiController::class, 'toggle'])->whereNumber('id')->name('notifikasi.toggle');
         Route::delete('/pengingat/{id}', [NotifikasiController::class, 'destroy'])->whereNumber('id')->name('notifikasi.destroy');
-
-        Route::get('/kesehatan/export-pdf', [DataKesehatanController::class, 'exportPdf'])->name('kesehatan.pdf');
     });
 
     // Route khusus Ahli Gizi
@@ -103,16 +112,14 @@ Route::middleware(['auth', 'catat'])->group(function () {
         Route::put('/admin/akun/{user}', [AkunController::class, 'update'])->whereNumber('user')->name('admin.akun.update');
         Route::delete('/admin/akun/{user}', [AkunController::class, 'destroy'])->whereNumber('user')->name('admin.akun.destroy');
         Route::get('/admin/log', [AdminController::class, 'log'])->name('admin.log');
-
-        Route::get('/admin/menu', [AdminController::class, 'menu'])->name('admin.menu.index');
     });
 
     // Route khusus Pihak Kantin
     Route::middleware(['role:kantin'])->group(function () {
         Route::get('/kantin/dashboard', [KantinController::class, 'index'])->name('kantin.dashboard');
         Route::post('/kantin/menu/store', [KantinController::class, 'store'])->name('kantin.menu.store');
-        Route::put('/kantin/menu/update/{id}', [KantinController::class, 'update'])->name('kantin.menu.update');
-        Route::delete('/kantin/menu/delete/{id}', [KantinController::class, 'destroy'])->name('kantin.menu.destroy');
+        Route::put('/kantin/menu/update/{id}', [KantinController::class, 'update'])->whereNumber('id')->name('kantin.menu.update');
+        Route::delete('/kantin/menu/delete/{id}', [KantinController::class, 'destroy'])->whereNumber('id')->name('kantin.menu.destroy');
     });
 
 });

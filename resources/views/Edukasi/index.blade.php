@@ -120,6 +120,9 @@
                               style="background-color: #EFD1A9; color: #305048;">
                             {{ $kategori }}
                         </span>
+                        @if(in_array($item->id, $baru, true))
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-600 text-white">Baru</span>
+                        @endif
                         <span class="text-[10px] font-semibold text-stone-400">
                             {{ $tanggal }}
                         </span>

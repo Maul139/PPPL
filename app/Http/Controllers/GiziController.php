@@ -52,18 +52,27 @@ class GiziController extends Controller
         return view('Gizi.progres', compact('mahasiswa', 'data'));
     }
 
-    public function menuKantin()
+    public function menuKantin(Request $request)
     {
-        $menus = MenuKantin::orderByDesc('created_at')->get();
+        $status = in_array($request->query('status'), ['Terverifikasi', 'Ditolak'], true)
+            ? $request->query('status') : 'Menunggu Verifikasi';
 
-        return view('Gizi.menu_kantin', compact('menus'));
+        $jumlah = MenuKantin::selectRaw('status_verifikasi, count(*) as total')
+            ->groupBy('status_verifikasi')->pluck('total', 'status_verifikasi');
+        // Antrean verifikasi: yang paling lama menunggu di atas
+        $menus = MenuKantin::where('status_verifikasi', $status)
+            ->orderBy('created_at', $status === 'Menunggu Verifikasi' ? 'asc' : 'desc')->get();
+
+        return view('Gizi.menu_kantin', compact('menus', 'status', 'jumlah'));
     }
 
     public function verifikasiMenu(Request $request, $id)
     {
         $validated = $request->validate([
             'status_verifikasi' => 'required|in:Terverifikasi,Ditolak',
-            'ulasan_gizi'       => 'nullable|string|max:1000',
+            'ulasan_gizi'       => 'nullable|required_if:status_verifikasi,Ditolak|string|max:1000',
+        ], [
+            'ulasan_gizi.required_if' => 'Tulis saran perbaikan untuk kantin kalau menu ditolak.',
         ]);
 
         MenuKantin::findOrFail($id)->update($validated + ['tanggal_verifikasi' => now()->toDateString()]);

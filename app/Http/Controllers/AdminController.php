@@ -52,11 +52,4 @@ class AdminController extends Controller
 
         return view('Admin.log', compact('logs'));
     }
-
-    public function menu()
-    {
-        $menus = MenuKantin::orderBy('created_at', 'desc')->get();
-
-        return view('Admin.menu', compact('menus'));
-    }
 }

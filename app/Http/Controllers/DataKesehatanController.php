@@ -4,9 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\DataKesehatan;
 use App\Models\MenuKantin;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
-use App\Models\RekomendasiMenu;
 use App\Support\Rekomendasi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -27,32 +25,24 @@ class DataKesehatanController extends Controller
         $terbaru = $semuaRiwayat->first();
         $profilBelumLengkap = ! $terbaru || ! $terbaru->tinggi_badan || ! $terbaru->berat_badan;
 
-        // Filter rentang waktu grafik (FR5)
-        $queryGrafik = DataKesehatan::where('user_id', $userId);
-        if ($rentang === '30') {
-            $queryGrafik->where('created_at', '>=', now()->subDays(30));
-        }
-
-        $koleksiGrafik = $queryGrafik->orderByDesc('created_at')->get();
+        // Grafik: satu titik per tanggal catatan; tiap angka memakai isian terbaru hari itu
+        $tanggal = fn ($r) => Carbon::parse($r->tanggal_input ?? $r->created_at)->toDateString();
+        $riwayatGrafik = $semuaRiwayat->sortByDesc('id')->groupBy($tanggal)->sortKeys()
+            ->map(fn ($hari, $tgl) => [
+                'tanggal' => Carbon::parse($tgl)->format('d M'),
+                'berat'   => $hari->first()->berat_badan,
+                'imt'     => $hari->first()->imt,
+                'kalori'  => $hari->pluck('kalori_harian')->filter()->first(),
+            ]);
         if ($rentang === '7') {
-            $koleksiGrafik = $koleksiGrafik->take(7);
+            $riwayatGrafik = $riwayatGrafik->take(-7);
+        } elseif ($rentang === '30') {
+            $sejak = now('Asia/Jakarta')->subDays(29)->toDateString();
+            $riwayatGrafik = $riwayatGrafik->filter(fn ($v, $tgl) => $tgl >= $sejak);
         }
-        $riwayatGrafik = $koleksiGrafik->reverse()->values();
+        $riwayatGrafik = $riwayatGrafik->values();
 
-        // Hitung BMR Mifflin-St Jeor & target kalori harian
-        $berat  = (float) ($terbaru->berat_badan ?? 60);
-        $tinggi = (float) ($terbaru->tinggi_badan ?? 165);
-        $umur   = $terbaru?->tanggal_lahir
-            ? Carbon::parse($terbaru->tanggal_lahir)->age
-            : (int) ($terbaru->umur ?? 20);
-
-        $faktorAktivitas = match ($terbaru->aktivitas_harian ?? 'sedang') {
-            'ringan' => 1.375,
-            'berat'  => 1.725,
-            default  => 1.55,
-        };
-        $offsetGender = ($terbaru->jenis_kelamin ?? 'Laki-laki') === 'Perempuan' ? -161 : 5;
-        $targetKalori = (int) round(((10 * $berat) + (6.25 * $tinggi) - (5 * $umur) + $offsetGender) * $faktorAktivitas);
+        $targetKalori = Rekomendasi::targetKalori($terbaru);
 
         $sarapan = (int) ($terbaru->sarapan_kkal ?? 0);
         $siang   = (int) ($terbaru->siang_kkal ?? 0);
@@ -72,13 +62,13 @@ class DataKesehatanController extends Controller
             : collect();
 
         return view('Kesehatan.riwayat', [
-            'riwayat'            => $semuaRiwayat,
+            'riwayat'            => $semuaRiwayat->sortByDesc(fn ($r) => [$tanggal($r), $r->id])->values(),
             'terbaru'            => $terbaru,
             'profilBelumLengkap' => $profilBelumLengkap,
             'riwayatGrafik'      => $riwayatGrafik,
             'rentang'            => $rentang,
             'jenis'              => $jenis,
-            'targetKalori'       => max($targetKalori, 1200),
+            'targetKalori'       => $targetKalori,
             'kaloriTerkonsumsi'  => $kaloriTerkonsumsi,
             'sarapan'            => $sarapan,
             'siang'              => $siang,
@@ -92,17 +82,51 @@ class DataKesehatanController extends Controller
         ]);
     }
 
-    public function create(Request $request)
+    public function biodata()
     {
-        $terbaru = DataKesehatan::where('user_id', Auth::id())
-            ->latest()
-            ->first();
+        $terbaru = DataKesehatan::where('user_id', Auth::id())->latest()->first();
 
-        $activeTab = $request->query('tab') === 'harian' && $terbaru?->tinggi_badan
-            ? 'harian'
-            : 'profil';
+        // Tinggi & berat diisi lewat input harian; tanpa itu belum ada catatan untuk dilengkapi
+        if (! $terbaru) {
+            return redirect()->route('kesehatan.create')->with('success', 'Isi tinggi dan berat badan dulu.');
+        }
 
-        return view('Kesehatan.input', compact('terbaru', 'activeTab'));
+        return view('Kesehatan.biodata', compact('terbaru'));
+    }
+
+    // Biodata melengkapi catatan terakhir, supaya grafik harian tidak bertambah titik
+    public function storeBiodata(Request $request)
+    {
+        $data = $request->validate([
+            'tanggal_lahir'      => 'nullable|date|before_or_equal:today',
+            'jenis_kelamin'      => 'nullable|in:Laki-laki,Perempuan',
+            'aktivitas_harian'   => 'nullable|in:ringan,sedang,berat',
+            'alergi'             => 'nullable|string|max:255',
+            'anggaran_makan'     => 'nullable|integer|min:0|max:100000000',
+            'riwayat_penyakit'   => 'nullable|string|max:255',
+            'preferensi_makanan' => 'nullable|string|max:255',
+        ]);
+
+        $catatan = DataKesehatan::where('user_id', Auth::id())->latest()->firstOrFail();
+
+        if (! empty($data['jenis_kelamin'])) {
+            $data['gender'] = $data['jenis_kelamin'] === 'Perempuan' ? 'perempuan' : 'laki_laki';
+        }
+        if (! empty($data['tanggal_lahir'])) {
+            $data['umur'] = Carbon::parse($data['tanggal_lahir'])->age;
+        }
+
+        $kolom = array_flip(Schema::getColumnListing('data_kesehatans'));
+        DataKesehatan::unguarded(fn () => $catatan->update(array_intersect_key($data, $kolom)));
+
+        return back()->with('success', 'Biodata berhasil disimpan.');
+    }
+
+    public function create()
+    {
+        $terbaru = DataKesehatan::where('user_id', Auth::id())->latest()->first();
+
+        return view('Kesehatan.input', compact('terbaru'));
     }
 
     public function store(Request $request)
@@ -116,12 +140,11 @@ class DataKesehatanController extends Controller
             'tanggal_lahir'      => 'nullable|date|before_or_equal:today',
             'jenis_kelamin'      => 'nullable|string|max:20',
             'alergi'             => 'nullable|string|max:255',
-            'riwayat_penyakit'   => 'nullable|string|max:500',
-            'aktivitas_harian'   => 'nullable|string|max:100',
+            'riwayat_penyakit'   => 'nullable|string|max:255',
+            'aktivitas_harian'   => 'nullable|string|max:20',
             'preferensi_makanan' => 'nullable|string|max:255',
-            'anggaran_makan'     => 'nullable|integer|min:0',
+            'anggaran_makan'     => 'nullable|integer|min:0|max:100000000',
             'kalori_harian'      => 'nullable|integer|min:0|max:10000',
-            'energi_harian'      => 'nullable|integer|min:1|max:10',
             'sarapan_kkal'       => 'nullable|integer|min:0|max:5000',
             'siang_kkal'         => 'nullable|integer|min:0|max:5000',
             'malam_kkal'         => 'nullable|integer|min:0|max:5000',
@@ -139,21 +162,20 @@ class DataKesehatanController extends Controller
         $tinggiMeter = $tinggiBadan / 100;
         $imt = round($beratBadan / ($tinggiMeter * $tinggiMeter), 2);
 
-        $kategoriImt = match (true) {
-            $imt < 18.5 => 'Kurus',
-            $imt < 25.0 => 'Normal',
-            $imt < 30.0 => 'Gemuk',
-            default     => 'Obesitas',
-        };
+        $kategoriImt = Rekomendasi::statusGizi($imt);
 
         $totalMeal = (int) ($validated['sarapan_kkal'] ?? 0)
             + (int) ($validated['siang_kkal'] ?? 0)
             + (int) ($validated['malam_kkal'] ?? 0);
 
-        $kaloriHarian = $validated['kalori_harian']
-            ?? ($totalMeal > 0 ? $totalMeal : (($validated['mode_input'] ?? 'profil') === 'profil' ? $sebelumnya?->kalori_harian : null));
-
         $hariIni = now('Asia/Jakarta')->toDateString();
+        // Asupan kemarin tidak boleh terhitung sebagai asupan hari ini
+        $warisan = ($validated['mode_input'] ?? 'profil') === 'profil'
+            && $sebelumnya?->tanggal_input && Carbon::parse($sebelumnya->tanggal_input)->toDateString() === $hariIni
+            ? $sebelumnya : null;
+
+        $kaloriHarian = $validated['kalori_harian']
+            ?? ($totalMeal > 0 ? $totalMeal : $warisan?->kalori_harian);
 
         $payload = [
             'user_id'            => Auth::id(),
@@ -172,10 +194,9 @@ class DataKesehatanController extends Controller
             'preferensi_makanan' => array_key_exists('preferensi_makanan', $validated) ? $validated['preferensi_makanan'] : $sebelumnya?->preferensi_makanan,
             'anggaran_makan'     => array_key_exists('anggaran_makan', $validated) ? $validated['anggaran_makan'] : $sebelumnya?->anggaran_makan,
             'kalori_harian'      => $kaloriHarian,
-            'energi_harian'      => $validated['energi_harian'] ?? (($validated['mode_input'] ?? 'profil') === 'profil' ? $sebelumnya?->energi_harian : null),
-            'sarapan_kkal'       => $validated['sarapan_kkal'] ?? (($validated['mode_input'] ?? 'profil') === 'profil' ? $sebelumnya?->sarapan_kkal : null),
-            'siang_kkal'         => $validated['siang_kkal'] ?? (($validated['mode_input'] ?? 'profil') === 'profil' ? $sebelumnya?->siang_kkal : null),
-            'malam_kkal'         => $validated['malam_kkal'] ?? (($validated['mode_input'] ?? 'profil') === 'profil' ? $sebelumnya?->malam_kkal : null),
+            'sarapan_kkal'       => $validated['sarapan_kkal'] ?? $warisan?->sarapan_kkal,
+            'siang_kkal'       => $validated['siang_kkal'] ?? $warisan?->siang_kkal,
+            'malam_kkal'       => $validated['malam_kkal'] ?? $warisan?->malam_kkal,
             'catatan'            => $validated['catatan'] ?? null,
         ];
 
@@ -184,8 +205,13 @@ class DataKesehatanController extends Controller
 
         DataKesehatan::unguarded(fn () => DataKesehatan::create($dataBersih));
 
+        // Catatan pertama: lanjut lengkapi biodata
+        if (! $sebelumnya) {
+            return redirect()->route('kesehatan.biodata')->with('success', 'Data tersimpan. Lengkapi biodata supaya target kalori akurat.');
+        }
+
         $pesan = ($validated['mode_input'] ?? 'profil') === 'harian'
-            ? 'Log kalori dan energi harian berhasil dicatat.'
+            ? 'Log kalori harian berhasil dicatat.'
             : 'Profil fisik dan target nutrisi harian berhasil disimpan.';
 
         return redirect()->route('kesehatan.index')->with('success', $pesan);
@@ -195,7 +221,7 @@ class DataKesehatanController extends Controller
     {
         $data = DataKesehatan::where('user_id', Auth::id())->findOrFail($id);
 
-        return view('Kesehatan.edit', compact('data'));
+        return view('Kesehatan.input', compact('data'));
     }
 
     public function update(Request $request, $id)
@@ -205,29 +231,28 @@ class DataKesehatanController extends Controller
         $validated = $request->validate([
             'tinggi_badan'       => 'required|numeric|min:50|max:250',
             'berat_badan'        => 'required|numeric|min:20|max:300',
-            'alergi'             => 'nullable|string|max:255',
-            'riwayat_penyakit'   => 'nullable|string|max:500',
-            'aktivitas_harian'   => 'nullable|string|max:100',
-            'preferensi_makanan' => 'nullable|string|max:255',
-            'anggaran_makan'     => 'nullable|integer|min:0',
+            'sarapan_kkal'       => 'nullable|integer|min:0|max:5000',
+            'siang_kkal'         => 'nullable|integer|min:0|max:5000',
+            'malam_kkal'         => 'nullable|integer|min:0|max:5000',
             'kalori_harian'      => 'nullable|integer|min:0|max:10000',
-            'energi_harian'      => 'nullable|integer|min:1|max:10',
             'catatan'            => 'nullable|string|max:500',
         ]);
 
         $tinggiMeter = $validated['tinggi_badan'] / 100;
         $imt = round($validated['berat_badan'] / ($tinggiMeter * $tinggiMeter), 2);
-        $kategoriImt = match (true) {
-            $imt < 18.5 => 'Kurus',
-            $imt < 25.0 => 'Normal',
-            $imt < 30.0 => 'Gemuk',
-            default     => 'Obesitas',
-        };
+        $kategoriImt = Rekomendasi::statusGizi($imt);
 
         $payload = array_merge($validated, [
             'imt'          => $imt,
             'kategori_imt' => $kategoriImt,
         ]);
+
+        // Total ikut rincian makan; catatan lama yang hanya punya total dibiarkan
+        $makan = ['sarapan_kkal', 'siang_kkal', 'malam_kkal'];
+        $total = array_sum(array_map(fn ($k) => (int) ($validated[$k] ?? 0), $makan));
+        if ($total > 0 || $data->only($makan) != array_fill_keys($makan, null)) {
+            $payload['kalori_harian'] = $total ?: null;
+        }
 
         $kolomTabel = Schema::getColumnListing('data_kesehatans');
         $dataBersih = array_intersect_key($payload, array_flip($kolomTabel));
@@ -249,115 +274,34 @@ class DataKesehatanController extends Controller
 
     public function rekomendasi(Request $request)
     {
-        $terbaru = DataKesehatan::where('user_id', Auth::id())
-            ->latest()
-            ->first();
+        $terbaru = DataKesehatan::where('user_id', Auth::id())->latest()->first();
+        $kategori = in_array($request->query('kategori'), ['makanan', 'minuman', 'camilan'], true)
+            ? $request->query('kategori') : 'semua';
+        $menus = collect();
+        $gizi = null;
 
-        $waktuMakan   = $request->query('waktu', 'semua');
-        $kataKunci    = trim((string) $request->query('q', ''));
-        $tampilSemua  = $request->boolean('semua_harga');
-        $anggaranUser = $request->filled('anggaran')
-            ? (int) $request->query('anggaran')
-            : ($terbaru->anggaran_makan ?? null);
-
-        $query = MenuKantin::where('status_verifikasi', 'Terverifikasi');
-
-        if ($kataKunci !== '') {
-            $query->where(function ($q) use ($kataKunci) {
-                $q->where('nama_menu', 'like', "%{$kataKunci}%")
-                  ->orWhere('nilai_gizi', 'like', "%{$kataKunci}%")
-                  ->orWhere('deskripsi', 'like', "%{$kataKunci}%");
-            });
-        }
-
-        $menus = $query->orderBy('harga')->get();
-
-        // Kecualikan bahan alergi dari profil kesehatan mahasiswa
-        $daftarAlergi = collect(explode(',', strtolower((string) ($terbaru->alergi ?? ''))))
-            ->map(fn ($item) => trim($item))
-            ->filter(fn ($item) => $item !== '' && $item !== '-' && $item !== 'tidak ada');
-
-        if ($daftarAlergi->isNotEmpty()) {
-            $menus = $menus->reject(function ($menu) use ($daftarAlergi) {
-                $teksMenu = strtolower($menu->nama_menu . ' ' . ($menu->deskripsi ?? '') . ' ' . ($menu->nilai_gizi ?? ''));
-                foreach ($daftarAlergi as $alergen) {
-                    if (str_contains($teksMenu, $alergen)) {
-                        return true;
-                    }
-                }
-                return false;
-            })->values();
-        }
-
-        if ($waktuMakan === 'sarapan') {
-            $menus = $menus->filter(fn ($m) => $m->kalori <= 450 || in_array($m->kategori, ['camilan', 'minuman']))->values();
-        } elseif ($waktuMakan === 'siang') {
-            $menus = $menus->filter(fn ($m) => $m->kategori === 'makanan')->values();
-        } elseif ($waktuMakan === 'malam') {
-            $menus = $menus->filter(fn ($m) => $m->kalori <= 550)->values();
-        }
-
-        // Menu yang harganya melebihi anggaran harian tidak mungkin muat, kecuali filter budget dimatikan
-        if ($anggaranUser && ! $tampilSemua) {
-            $menus = $menus->filter(fn ($m) => $m->harga <= $anggaranUser)->values();
-        }
-
-        // FR-07/08: daftar diurutkan dari yang paling cocok; tiga teratas yang muat anggaran diberi tanda rekomendasi
-        $rekomendasiIds = [];
+        // Rekomendasi murni hasil hitungan; pencarian menu ada di katalog
         if ($terbaru) {
-            $kalori = Rekomendasi::kebutuhanKalori($terbaru) ?? (int) ($terbaru->kalori_harian ?: 2000);
-            $pilihan = Rekomendasi::menuHarian($menus, $kalori, $anggaranUser, Rekomendasi::alergi($terbaru->alergi), $terbaru->preferensi_makanan);
-            $rekomendasiIds = $pilihan->pluck('id')->all();
+            $target = Rekomendasi::targetKalori($terbaru);
+            $asupan = Rekomendasi::asupanHariIni(Auth::id());
+            $sisa = max($target - $asupan['total'], 0);
+            $status = Rekomendasi::statusGizi((float) $terbaru->imt);
+            $gizi = compact('target', 'asupan', 'sisa', 'status') + [
+                'imt' => $terbaru->imt,
+                'peringatan' => Rekomendasi::peringatanBulanan($terbaru),
+            ];
 
-            // FR-41: rekomendasi bawaan (tanpa filter) disimpan sebagai histori; sekali per menu per hari
-            if ($kataKunci === '' && $waktuMakan === 'semua') {
-                $alergiTercatat = Rekomendasi::alergi($terbaru->alergi);
-                foreach ($pilihan as $menu) {
-                    RekomendasiMenu::firstOrCreate(
-                        ['mahasiswa_id' => Auth::id(), 'menu_id' => $menu->id, 'tanggal_pembuatan' => now('Asia/Jakarta')->toDateString()],
-                        [
-                            'kebutuhan_kalori' => $kalori,
-                            'nilai_gizi' => $menu->nilai_gizi ?: $menu->kalori.' kkal',
-                            'estimasi_biaya' => $menu->harga,
-                            'kesesuaian_alergi' => $alergiTercatat ? 'Bebas dari: '.implode(', ', array_map('ucfirst', $alergiTercatat)) : 'Tidak ada alergi tercatat',
-                            'kesesuaian_preferensi' => $terbaru->preferensi_makanan,
-                        ],
-                    );
-                }
+            $query = MenuKantin::where('status_verifikasi', 'Terverifikasi');
+            if ($kategori !== 'semua') {
+                $query->where('kategori', $kategori);
             }
-            $menus = $menus->sortBy(fn ($m) => [in_array($m->id, $rekomendasiIds, true) ? 0 : 1, abs($m->kalori - $kalori / 3)])->values();
+            $menus = Rekomendasi::menuSesuai(
+                $query->get(), $sisa, $terbaru->anggaran_makan, Rekomendasi::alergi($terbaru->alergi),
+                $terbaru->preferensi_makanan, in_array($status, ['Gemuk', 'Obesitas'], true),
+            );
         }
 
-        $savedIds = session('saved_menus', []);
-
-        return view('Kesehatan.rekomendasi', compact(
-            'terbaru',
-            'menus',
-            'waktuMakan',
-            'kataKunci',
-            'anggaranUser',
-            'tampilSemua',
-            'savedIds',
-            'rekomendasiIds'
-        ));
-    }
-
-    public function simpanMenu(Request $request, $id)
-    {
-        $menu = MenuKantin::findOrFail($id);
-        $saved = session('saved_menus', []);
-
-        if (in_array($menu->id, $saved, true)) {
-            $saved = array_values(array_diff($saved, [$menu->id]));
-            $pesan = "Menu \"{$menu->nama_menu}\" dihapus dari daftar simpanan.";
-        } else {
-            $saved[] = $menu->id;
-            $pesan = "Menu \"{$menu->nama_menu}\" disimpan ke daftar menu pilihan Anda.";
-        }
-
-        session(['saved_menus' => $saved]);
-
-        return back()->with('success', $pesan);
+        return view('Kesehatan.rekomendasi', compact('terbaru', 'menus', 'kategori', 'gizi'));
     }
 
     public function kantin(Request $request)
@@ -368,33 +312,22 @@ class DataKesehatanController extends Controller
         if ($kategori !== 'semua') {
             $query->where('kategori', $kategori);
         }
+        $q = $request->query('q'); // ?q[]= tidak boleh bikin error
+        $kataKunci = is_string($q) ? trim($q) : '';
+        if ($kataKunci !== '') {
+            $cari = '%'.mb_strtolower($kataKunci).'%';
+            $query->where(fn ($q) => $q->whereRaw('lower(nama_menu) like ?', [$cari])
+                ->orWhereRaw('lower(nilai_gizi) like ?', [$cari])
+                ->orWhereRaw('lower(deskripsi) like ?', [$cari])
+                ->orWhereRaw('lower(nama_kantin) like ?', [$cari]));
+        }
 
         $menus = $query->orderByDesc('tanggal_verifikasi')->orderByDesc('created_at')->get();
 
-        // FR-41: menu sehat yang pernah direkomendasikan kepada mahasiswa ini, dan masih terverifikasi
-        $historiMenu = RekomendasiMenu::with('menu')->where('mahasiswa_id', Auth::id())
-            ->whereHas('menu', fn ($q) => $q->where('status_verifikasi', 'Terverifikasi'))
-            ->orderByDesc('tanggal_pembuatan')->orderByDesc('id')
-            ->take(9)->get();
-
         $alergi = Rekomendasi::alergi(DataKesehatan::where('user_id', Auth::id())->latest()->value('alergi'));
         $alergiMenu = $menus->mapWithKeys(fn ($m) => [$m->id => collect($alergi)->filter(
-            fn ($a) => str_contains(strtolower($m->nama_menu.' '.$m->deskripsi.' '.$m->nilai_gizi), $a))->map('ucfirst')->implode(', ')]);
+            fn ($a) => Rekomendasi::mengandung($m->nama_menu.' '.$m->deskripsi.' '.$m->nilai_gizi, [$a]))->map('ucfirst')->implode(', ')]);
 
-        return view('Kesehatan.kantin', compact('menus', 'historiMenu', 'kategori', 'alergiMenu'));
-    }
-
-    public function exportPdf()
-    {
-        $riwayat = DataKesehatan::where('user_id', Auth::id())
-            ->orderByDesc('created_at')
-            ->get();
-
-        $pdf = Pdf::loadView('Kesehatan.pdf', [
-            'user'    => Auth::user(),
-            'riwayat' => $riwayat,
-        ]);
-
-        return $pdf->download('laporan-kesehatan-' . Auth::id() . '.pdf');
+        return view('Kesehatan.kantin', compact('menus', 'kategori', 'kataKunci', 'alergiMenu'));
     }
 }

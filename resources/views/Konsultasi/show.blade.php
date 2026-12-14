@@ -10,6 +10,7 @@
     $statusBadge = match($sesi->status) {
         'Terjadwal'  => 'bg-emerald-100 text-emerald-800',
         'Selesai'    => 'bg-sky-100 text-sky-800',
+        'Terlewat'   => 'bg-stone-200 text-stone-700',
         'Dibatalkan' => 'bg-rose-100 text-rose-700',
         default      => 'bg-stone-100 text-stone-700',
     };
