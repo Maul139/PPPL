@@ -53,10 +53,6 @@ class DataKesehatanController extends Controller
         $protein = (int) ($terbaru->protein_gram ?? round(($kaloriTerkonsumsi * 0.15) / 4));
         $lemak   = (int) ($terbaru->lemak_gram ?? round(($kaloriTerkonsumsi * 0.30) / 9));
 
-        $artikelTerbaru = class_exists(\App\Models\EdukasiGizi::class)
-            ? \App\Models\EdukasiGizi::latest()->first()
-            : null;
-
         $rekomendasiGizi = class_exists(\App\Models\RekomendasiGizi::class)
             ? \App\Models\RekomendasiGizi::where('mahasiswa_id', $userId)->latest()->get()
             : collect();
@@ -76,9 +72,7 @@ class DataKesehatanController extends Controller
             'karbo'              => $karbo,
             'protein'            => $protein,
             'lemak'              => $lemak,
-            'artikelTerbaru'     => $artikelTerbaru,
             'rekomendasiGizi'    => $rekomendasiGizi,
-            'pengingat'          => \App\Support\Pengingat::untuk(Auth::user()),
         ]);
     }
 

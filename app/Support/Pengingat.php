@@ -16,16 +16,18 @@ class Pengingat
         $kini = now('Asia/Jakarta');
         $pesan = [];
 
-        foreach (PengaturanNotifikasi::where('user_id', $user->id)->where('status', 'Aktif')
-            ->where('waktu', '<=', $kini->format('H:i:s'))->orderBy('waktu')->get() as $item) {
-            $pesan[] = $item->jenis_pengingat.' (pukul '.substr($item->waktu, 0, 5).')';
-        }
-
+        // Konsultasi paling atas supaya tidak tertutup guliran di dashboard
         SesiKonsultasi::tutupYangLewat();
         foreach (SesiKonsultasi::where('mahasiswa_id', $user->id)->where('status', 'Terjadwal')
             ->whereDate('tanggal', '>=', $kini->toDateString())
-            ->whereDate('tanggal', '<=', $kini->copy()->addDay()->toDateString())->get() as $sesi) {
+            ->whereDate('tanggal', '<=', $kini->copy()->addDay()->toDateString())
+            ->orderBy('tanggal')->orderBy('jadwal')->get() as $sesi) {
             $pesan[] = 'Konsultasi pada '.$sesi->tanggal.' pukul '.substr($sesi->jadwal, 0, 5);
+        }
+
+        foreach (PengaturanNotifikasi::where('user_id', $user->id)->where('status', 'Aktif')
+            ->where('waktu', '<=', $kini->format('H:i:s'))->orderBy('waktu')->get() as $item) {
+            $pesan[] = $item->jenis_pengingat.' (pukul '.substr($item->waktu, 0, 5).')';
         }
 
         $terakhir = DataKesehatan::where('user_id', $user->id)->max('tanggal_input');

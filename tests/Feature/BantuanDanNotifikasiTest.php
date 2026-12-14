@@ -40,10 +40,10 @@ class BantuanDanNotifikasiTest extends TestCase
         $siswa = $this->user('mahasiswa');
         KontenEdukasi::create(['ahli_gizi_id' => $gizi->id, 'judul' => 'Serat Harian', 'isi' => 'x', 'jenis' => 'Artikel', 'status' => 'Terbit', 'tanggal_publikasi' => now('Asia/Jakarta')->toDateString()]);
 
-        $this->actingAs($siswa)->get(route('notifikasi.index'))->assertSee('Konten Edukasi Baru (1)');
-        $this->get(route('kesehatan.index'))->assertSee('Konten edukasi baru: Serat Harian');
+        $this->actingAs($siswa)->get(route('notifikasi.index'))->assertSee('Notifikasi (2)');
+        $this->get(route('notifikasi.index'))->assertSee('Konten edukasi baru: Serat Harian');
         $this->get(route('edukasi.index'))->assertOk();
-        $this->get(route('notifikasi.index'))->assertDontSee('Konten Edukasi Baru');
+        $this->get(route('notifikasi.index'))->assertDontSee('Konten edukasi baru');
     }
 
     public function test_helpdesk_thread_is_private_to_reporter_and_admin(): void
@@ -51,7 +51,7 @@ class BantuanDanNotifikasiTest extends TestCase
         $pelapor = $this->user('mahasiswa');
 
         foreach (['mahasiswa', 'ahli_gizi', 'admin', 'kantin'] as $role) {
-            $this->actingAs($this->user($role))->get(route('bantuan.index'))->assertOk()->assertSee('FAQ');
+            $this->actingAs($this->user($role))->get(route('bantuan.index'))->assertOk()->{$role === 'admin' ? 'assertDontSee' : 'assertSee'}('Pertanyaan yang Sering Diajukan');
         }
 
         $this->actingAs($pelapor)->post(route('bantuan.store'), ['fitur' => 'Konsultasi', 'isi' => 'Chat tidak terkirim']);
@@ -172,6 +172,18 @@ class BantuanDanNotifikasiTest extends TestCase
             ->assertSessionHasErrors(['kalori', 'harga']);
         $this->actingAs($this->user('mahasiswa'))->post(route('kesehatan.store'), ['tinggi_badan' => 170, 'berat_badan' => 60, 'riwayat_penyakit' => str_repeat('a', 300)])
             ->assertSessionHasErrors('riwayat_penyakit');
+    }
+
+    public function test_upcoming_consultation_is_listed_before_manual_reminders(): void
+    {
+        $this->travelTo(now('Asia/Jakarta')->setTime(12, 0));
+        [$gizi, $mhs] = [$this->user('ahli_gizi'), $this->user('mahasiswa')];
+        $besok = now('Asia/Jakarta')->addDay()->toDateString();
+        \App\Models\PengaturanNotifikasi::create(['user_id' => $mhs->id, 'jenis_pengingat' => 'Sarapan', 'waktu' => '07:00:00', 'metode' => 'Pop-up', 'status' => 'Aktif']);
+        $slot = \App\Models\JadwalKonsultasi::create(['ahli_gizi_id' => $gizi->id, 'tanggal' => $besok, 'jam_mulai' => '09:00:00', 'jam_selesai' => '09:30:00', 'availability' => 'Dipesan']);
+        \App\Models\SesiKonsultasi::create(['jadwal_id' => $slot->id, 'mahasiswa_id' => $mhs->id, 'tanggal' => $besok, 'jadwal' => '09:00:00', 'status' => 'Terjadwal']);
+
+        $this->assertStringStartsWith('Konsultasi pada', \App\Support\Pengingat::untuk($mhs)[0]);
     }
 
 }

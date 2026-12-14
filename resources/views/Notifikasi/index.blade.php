@@ -5,111 +5,29 @@
 @php
     // [CATATAN BELAJAR] Ambil variabel $pengaturan yang dikirim oleh NotifikasiController@index
     $daftarPengingat = $pengaturan ?? $notifikasis ?? collect();
-
-    // Deteksi otomatis apakah mahasiswa sudah input data kesehatan hari ini (FR7)
-    $dataHariIni = \App\Models\DataKesehatan::where('user_id', Auth::id())
-        ->whereDate('created_at', now('Asia/Jakarta')->toDateString())
-        ->exists();
-
-    // Deteksi jadwal konsultasi aktif milik mahasiswa
-    $konsultasiAktif = collect();
-    if (class_exists(\App\Models\SesiKonsultasi::class)) {
-        try {
-            $konsultasiAktif = \App\Models\SesiKonsultasi::where('mahasiswa_id', Auth::id())
-                ->where('status', 'Terjadwal')
-                ->latest()
-                ->take(3)
-                ->get();
-        } catch (\Throwable $e) {
-            $konsultasiAktif = collect();
-        }
-    }
 @endphp
 
 <div class="space-y-4">
-    <!-- 1. PANEL DETEKSI OTOMATIS SISTEM (FR7) -->
-    <section class="card space-y-3">
-        <div class="flex items-center justify-between">
-            <div>
-                <span class="text-[10px] font-extrabold uppercase tracking-wider" style="color: #305048;">Deteksi Otomatis</span>
-                <h2 class="text-sm font-extrabold text-stone-900">Notifikasi Aktivitas Kesehatan Anda</h2>
-            </div>
-            <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold"
-                  style="background-color: #EFD1A9; color: #305048;">
-                Real-Time
-            </span>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <!-- Pengingat Update Data Kesehatan -->
-            <div class="p-3.5 rounded-2xl border border-amber-900/15 flex flex-col justify-between gap-3"
-                 style="background-color: {{ $dataHariIni ? '#F8FAFC' : '#F6E4CA' }};">
-                <div>
-                    <span class="text-[10px] font-extrabold uppercase tracking-wider" style="color: #305048;">
-                        Update Data Kesehatan
-                    </span>
-                    <h3 class="text-xs font-extrabold text-stone-900 mt-1">
-                        {{ $dataHariIni ? 'Data Kesehatan Hari Ini Sudah Tercatat' : 'Waktunya Update Data Kesehatan Hari Ini' }}
-                    </h3>
-                    <p class="text-[11px] text-stone-600 mt-0.5">
-                        {{ $dataHariIni
-                            ? 'Asupan kalori harian Anda sudah terbarui di grafik.'
-                            : 'Catat berat badan dan asupan kalori harian agar rekomendasi tetap akurat.' }}
-                    </p>
-                </div>
-                <div>
-                    <a href="{{ route('kesehatan.create') }}" class="btn inline-block">
-                        {{ $dataHariIni ? 'Lihat / Tambah Catatan →' : 'Isi Data Sekarang →' }}
-                    </a>
-                </div>
-            </div>
-
-            <!-- Pengingat Jadwal Makan & Konsultasi -->
-            <div class="p-3.5 rounded-2xl border border-stone-200/80 bg-nutri-canvas/60 flex flex-col justify-between gap-3">
-                <div>
-                    <span class="text-[10px] font-extrabold uppercase tracking-wider" style="color: #305048;">
-                        Jadwal Makan &amp; Konsultasi
-                    </span>
-                    <h3 class="text-xs font-extrabold text-stone-900 mt-1">
-                        {{ $konsultasiAktif->isNotEmpty()
-                            ? 'Anda Memiliki ' . $konsultasiAktif->count() . ' Sesi Konsultasi Terjadwal'
-                            : 'Cek Rekomendasi Menu Harian Anda' }}
-                    </h3>
-                    <p class="text-[11px] text-stone-600 mt-0.5">
-                        {{ $konsultasiAktif->isNotEmpty()
-                            ? 'Pastikan hadir tepat waktu di ruang chat/konsultasi bersama ahli gizi.'
-                            : 'Sesuaikan sarapan, makan siang, dan makan malam dengan kebutuhan kalori Anda.' }}
-                    </p>
-                </div>
-                <div class="flex flex-wrap gap-2">
-                    <a href="{{ route('kesehatan.rekomendasi') }}" class="btn">
-                        Buka Menu Harian →
-                    </a>
-                    @if($konsultasiAktif->isNotEmpty())
-                        <a href="{{ route('konsultasi.index') }}"
-                           class="px-3.5 py-2 rounded-xl bg-white border border-stone-200 font-bold text-xs"
-                           style="color: #305048;">
-                            Buka Konsultasi →
-                        </a>
-                    @endif
-                </div>
-            </div>
-        </div>
+    <!-- 1. NOTIFIKASI (isi angka di lonceng) -->
+    @php $notifikasi = \App\Support\Pengingat::untuk(Auth::user()); @endphp
+    <section class="card space-y-2">
+        <h3 class="text-xs font-extrabold uppercase tracking-wider text-stone-800">Notifikasi ({{ count($notifikasi) }})</h3>
+        @forelse($notifikasi as $pesan)
+            @php
+                $tujuan = match(true) {
+                    str_starts_with($pesan, 'Konsultasi') => route('konsultasi.index'),
+                    str_starts_with($pesan, 'Konten edukasi') => route('edukasi.index'),
+                    str_starts_with($pesan, 'Perbarui') => route('kesehatan.create'),
+                    default => route('kesehatan.rekomendasi'),
+                };
+            @endphp
+            <a href="{{ $tujuan }}" class="block rounded-2xl border border-amber-900/15 p-3.5 text-xs font-extrabold text-stone-900" style="background-color: #F6E4CA;">
+                {{ $pesan }} →
+            </a>
+        @empty
+            <p class="text-[11px] text-stone-500">Tidak ada notifikasi baru.</p>
+        @endforelse
     </section>
-
-    @php
-        $kontenBaru = \App\Models\KontenEdukasi::belumDilihat(Auth::user())->latest('tanggal_publikasi')->get();
-    @endphp
-    @if($kontenBaru->isNotEmpty())
-        <section class="card space-y-2">
-            <h3 class="text-xs font-extrabold uppercase tracking-wider text-stone-800">Konten Edukasi Baru ({{ $kontenBaru->count() }})</h3>
-            @foreach($kontenBaru as $k)
-                <a href="{{ route('edukasi.index') }}" class="block rounded-2xl border border-amber-900/15 p-3.5 text-xs font-extrabold text-stone-900" style="background-color: #F6E4CA;">
-                    {{ $k->judul }} →
-                </a>
-            @endforeach
-        </section>
-    @endif
 
     <!-- 2. FORM TAMBAH PENGINGAT JADWAL (Sesuai NotifikasiController@store) -->
     <section class="card space-y-3">
@@ -138,10 +56,6 @@
             <button type="button" onclick="isiPreset('Update Data Kesehatan', '20:30')"
                     class="px-3 py-1.5 rounded-full text-[11px] font-bold bg-stone-200/80 text-stone-700 hover:bg-stone-300/70 transition">
                 + Update Kesehatan (20:30)
-            </button>
-            <button type="button" onclick="isiPreset('Jadwal Konsultasi Ahli Gizi', '15:00')"
-                    class="px-3 py-1.5 rounded-full text-[11px] font-bold bg-stone-200/80 text-stone-700 hover:bg-stone-300/70 transition">
-                + Sesi Konsultasi (15:00)
             </button>
         </div>
 

@@ -22,42 +22,6 @@
 </div>
 @endif
 
-@if(! empty($pengingat))
-<div class="rounded-2xl border border-amber-900/20 p-4" style="background-color: #F6E4CA;">
-    <span class="text-[11px] font-extrabold uppercase tracking-wider" style="color: #305048;">Pengingat</span>
-    <ul class="mt-1 space-y-0.5 text-xs font-bold text-stone-800">
-        @foreach($pengingat as $p)<li>• {{ $p }}</li>@endforeach
-    </ul>
-</div>
-@endif
-
-<!-- Banner Artikel Edukasi Terbaru ala Slide 8 Figma -->
-<div class="rounded-3xl p-4 sm:p-5 border border-amber-900/10 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
-     style="background-color: #EFD1A9;">
-    <div class="flex items-center gap-3.5">
-        <div class="w-14 h-14 rounded-2xl flex items-center justify-center text-white shrink-0 shadow-sm"
-             style="background-color: #305048;">
-            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
-            </svg>
-        </div>
-        <div>
-            <span class="text-[10px] font-extrabold uppercase tracking-wider" style="color: #305048;">Edukasi Gizi Harian</span>
-            <h2 class="text-sm font-extrabold text-stone-900 mt-0.5">
-                {{ $artikelTerbaru->judul ?? 'Pola Makan Seimbang untuk Mahasiswa Aktif' }}
-            </h2>
-            <p class="text-[11px] text-stone-700 line-clamp-1 mt-0.5">
-                {{ $artikelTerbaru->konten ?? 'Pelajari cara menjaga asupan protein dan serat harian di sela jadwal kuliah.' }}
-            </p>
-        </div>
-    </div>
-    <a href="{{ route('edukasi.index') }}"
-       class="px-4 py-2 rounded-xl bg-white/85 hover:bg-white text-xs font-extrabold whitespace-nowrap transition"
-       style="color: #305048;">
-        Baca Artikel →
-    </a>
-</div>
-
 <!-- Grid Services ala Slide 8 Figma -->
 <section class="card">
     <div class="flex items-center justify-between mb-3">

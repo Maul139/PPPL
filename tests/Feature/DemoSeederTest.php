@@ -67,7 +67,7 @@ class DemoSeederTest extends TestCase
         $this->actingAs($mahasiswa)->get(route('kesehatan.kantin'))->assertOk()
             ->assertSee('Nasi Ayam Bakar Dada')->assertDontSee('Mie Goreng Spesial')->assertDontSee('Gorengan Campur')
             ->assertSee('Mengandung bahan alergi kamu (Udang)');
-        $this->get(route('kesehatan.index'))->assertOk()->assertSee('Konsultasi pada');
+        $this->get(route('notifikasi.index'))->assertOk()->assertSee('Konsultasi pada');
         $this->get(route('edukasi.index'))->assertOk()->assertSee('5 Tips Sarapan Sehat')->assertDontSee('Jajan Sehat di Kantin Kampus');
         $this->get(route('konsultasi.index'))->assertOk()->assertSee('Masuk Ruang Chat');
     }

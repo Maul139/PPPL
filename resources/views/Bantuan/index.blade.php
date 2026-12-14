@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('judul', 'Help, FAQ & Helpdesk')
+@section('judul', Auth::user()->role === 'admin' ? 'Helpdesk' : 'Help, FAQ & Helpdesk')
 
 @section('isi')
 @php
@@ -9,11 +9,6 @@
             'Membuka jadwal konsultasi' => 'Buka Jadwal Konsultasi, isi tanggal serta jam, lalu tekan Tambah Jadwal.',
             'Verifikasi menu kantin' => 'Buka Menu Kantin, pilih Terverifikasi atau Kembalikan ke Kantin. Saran perbaikan wajib diisi jika menu ditolak.',
             'Menerbitkan edukasi' => 'Buka Edukasi Gizi, isi judul dan isi konten, lalu pilih Terbitkan. Mahasiswa mendapat notifikasi.',
-        ],
-        'admin' => [
-            'Mengelola akun' => 'Buka Manajemen Akun untuk menambah, mengubah, menonaktifkan, atau memverifikasi akun.',
-            'Menjawab Helpdesk' => 'Semua laporan pengguna muncul di bagian bawah halaman ini.',
-            'Memantau aktivitas' => 'Buka Log Audit untuk melihat aktivitas pengguna.',
         ],
         'kantin' => [
             'Menambah menu' => 'Isi formulir Tambah Menu Baru. Menu tampil ke mahasiswa setelah diverifikasi ahli gizi.',
@@ -36,6 +31,8 @@
 @endphp
 
 <div class="space-y-4">
+    {{-- Admin hanya membalas laporan; panduan dan FAQ untuk pengguna lain --}}
+    @unless($admin)
     @foreach(['Panduan Penggunaan' => $panduan, 'Pertanyaan yang Sering Diajukan (FAQ)' => $faq] as $judul => $daftar)
         <section class="card space-y-2">
             <h2 class="text-sm font-extrabold text-stone-900">{{ $judul }}</h2>
@@ -48,7 +45,6 @@
         </section>
     @endforeach
 
-    @unless($admin)
         <section class="card space-y-2.5">
             <h2 class="text-sm font-extrabold text-stone-900">Helpdesk</h2>
             <p class="text-[11px] text-stone-500">Laporkan fitur yang bermasalah, atau pilih "Chat Admin" untuk bertanya langsung.</p>

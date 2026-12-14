@@ -95,7 +95,7 @@ class FiturLengkapTest extends TestCase
 
         $this->post(route('notifikasi.store'), ['jenis_pengingat' => 'Sarapan Pagi', 'waktu' => '00:00']);
         $this->get(route('notifikasi.index'))->assertOk()->assertSee('Sarapan Pagi');
-        $this->get(route('kesehatan.index'))->assertSee('Sarapan Pagi (pukul 00:00)')->assertSee('Perbarui data kesehatanmu');
+        $this->get(route('notifikasi.index'))->assertSee('Sarapan Pagi (pukul 00:00)')->assertSee('Perbarui data kesehatanmu');
         $id = PengaturanNotifikasi::sole()->id;
         $this->actingAs($this->user('mahasiswa'))->delete(route('notifikasi.destroy', $id))->assertNotFound();
     }
