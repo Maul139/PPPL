@@ -66,25 +66,5 @@
             </div>
         @endforelse
     </div>
-
-    <!-- Histori Menu Sehat yang Pernah Direkomendasikan (FR-41) -->
-    <section class="card space-y-3">
-        <h3 class="text-xs font-extrabold uppercase tracking-wider text-stone-700">Histori Menu Sehat yang Pernah Direkomendasikan</h3>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            @forelse($historiMenu as $hist)
-                <div class="p-3 rounded-2xl bg-stone-50 border border-stone-200/70 space-y-1">
-                    <h4 class="text-xs font-extrabold text-stone-900">{{ $hist->menu->nama_menu }}</h4>
-                    <p class="text-[10px] text-stone-500">
-                        {{ \Carbon\Carbon::parse($hist->tanggal_pembuatan)->format('d M Y') }} • {{ $hist->menu->kalori }} kkal • Rp {{ number_format($hist->estimasi_biaya, 0, ',', '.') }}
-                    </p>
-                    @if($hist->menu->ulasan_gizi)
-                        <p class="text-[11px] text-stone-700 line-clamp-2">{{ $hist->menu->ulasan_gizi }}</p>
-                    @endif
-                </div>
-            @empty
-                <p class="sm:col-span-3 text-center text-stone-400 py-3">Belum ada riwayat. Buka halaman Rekomendasi untuk mendapatkan menu sehat pilihan.</p>
-            @endforelse
-        </div>
-    </section>
 </div>
 @endsection

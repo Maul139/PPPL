@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\DataKesehatan;
+use App\Models\MenuKantin;
+use App\Models\SesiKonsultasi;
 use App\Support\Rekomendasi;
+use Illuminate\Support\Facades\Auth;
 
 // FR9 Dashboard Ahli Gizi. Control object di sequence diagram FR9: "Ambil Data Agregat", "Analisis Tren",
 // "Tampilkan Grafik". Menyusun ringkasan status gizi, insight, sebaran aktivitas, dan tren IMT mahasiswa.
@@ -11,7 +14,11 @@ class DashboardGiziController extends Controller
 {
     public function index()
     {
-        $riwayatMahasiswa = DataKesehatan::with('user')->orderByDesc('tanggal_input')->orderByDesc('id')->get();
+        // Record biodata awal (berat_badan = 0) tidak ikut dianalisis agar rata-rata IMT tidak rusak
+        $riwayatMahasiswa = DataKesehatan::with('user')
+            ->where('berat_badan', '>', 0)
+            ->orderByDesc('tanggal_input')->orderByDesc('id')
+            ->get();
 
         // Hanya catatan berisi pengukuran (IMT valid) yang ikut dianalisis
         $terukur = $riwayatMahasiswa->filter(fn ($d) => $d->imt > 0);
@@ -43,6 +50,20 @@ class DashboardGiziController extends Controller
         $tren = $terukur->groupBy(fn ($d) => \Carbon\Carbon::parse($d->tanggal_input)->format('Y-m'))
             ->map(fn ($g) => round($g->avg->imt, 1))->sortKeys();
 
-        return view('Gizi.dashboard', compact('riwayatMahasiswa', 'statusGizi', 'insight', 'kalimat', 'tren', 'aktivitas', 'totalAktivitas'));
+        // Daftar rekam kesehatan: pengukuran & biodata terbaru tiap mahasiswa
+        $rekamMahasiswa = $riwayatMahasiswa->unique('user_id')->values();
+
+        // Tombol Progres hanya untuk mahasiswa yang berkonsultasi dengan ahli gizi ini (sama dengan GiziController@progres)
+        $mahasiswaKonsultasi = SesiKonsultasi::where('status', '!=', 'Dibatalkan')
+            ->whereHas('slot', fn ($q) => $q->where('ahli_gizi_id', Auth::id()))
+            ->pluck('mahasiswa_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
+
+        $menuMenunggu = MenuKantin::where(fn ($q) => $q->where('status_verifikasi', 'Menunggu Verifikasi')
+            ->orWhereNull('status_verifikasi'))->count();
+
+        return view('Gizi.dashboard', compact(
+            'riwayatMahasiswa', 'rekamMahasiswa', 'mahasiswaKonsultasi', 'menuMenunggu',
+            'statusGizi', 'insight', 'kalimat', 'tren', 'aktivitas', 'totalAktivitas'
+        ));
     }
 }

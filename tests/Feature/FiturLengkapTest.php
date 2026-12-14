@@ -132,7 +132,7 @@ class FiturLengkapTest extends TestCase
         $this->assertGreaterThanOrEqual(1, $jumlahTanda);
         $this->assertLessThanOrEqual(3, $jumlahTanda);
         $this->get(route('kesehatan.index', ['dari' => now()->toDateString()]))->assertOk();
-        $this->get(route('kesehatan.create'))->assertSee('anggaran_makan');
+        $this->get(route('biodata.create'))->assertSee('anggaran_makan');
         $this->get(route('kesehatan.edit', DataKesehatan::sole()->id))->assertOk()->assertSee('preferensi_makanan');
         $this->actingAs($this->user('ahli_gizi'))->get(route('gizi.dashboard'))->assertOk()->assertSee('1 mahasiswa');
     }

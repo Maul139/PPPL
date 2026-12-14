@@ -145,11 +145,18 @@
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" d="M3 3h18v4H3V3zm2 4h14v12a2 2 0 01-2 2H7a2 2 0 01-2-2V7z"/>',
                 ],
                 [
-                    'label'  => 'Biodata & Input',
-                    'route'  => 'kesehatan.create',
-                    'active' => request()->routeIs('kesehatan.create', 'kesehatan.edit'),
+                    'label'  => 'Biodata',
+                    'route'  => 'biodata.create',
+                    'active' => request()->routeIs('biodata.*'),
                     'mobile' => true,
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>',
+                ],
+                [
+                    'label'  => 'Input Harian',
+                    'route'  => 'kesehatan.create',
+                    'active' => request()->routeIs('kesehatan.create', 'kesehatan.edit'),
+                    'mobile' => false,
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>',
                 ],
                 [
                     'label'  => 'Edukasi Gizi',
@@ -189,13 +196,6 @@
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>',
                 ],
                 [
-                    'label'  => 'Akun Kantin',
-                    'route'  => 'gizi.kantin.index',
-                    'active' => request()->routeIs('gizi.kantin.*'),
-                    'mobile' => true,
-                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/>',
-                ],
-                [
                     'label'  => 'Edukasi Gizi',
                     'route'  => 'edukasi.index',
                     'active' => request()->routeIs('edukasi.*'),
@@ -217,6 +217,13 @@
                     'active' => request()->routeIs('admin.akun.*'),
                     'mobile' => true,
                     'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>',
+                ],
+                [
+                    'label'  => 'Menu Kantin',
+                    'route'  => 'admin.menu.index',
+                    'active' => request()->routeIs('admin.menu.*'),
+                    'mobile' => true,
+                    'icon'   => '<path stroke-linecap="round" stroke-linejoin="round" d="M3 3h18v4H3V3zm2 4h14v12a2 2 0 01-2 2H7a2 2 0 01-2-2V7z"/>',
                 ],
                 [
                     'label'  => 'Log Audit',

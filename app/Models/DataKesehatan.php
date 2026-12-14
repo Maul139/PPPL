@@ -44,6 +44,36 @@ class DataKesehatan extends Model
         'catatan',
     ];
 
+    // Record biodata awal disimpan dengan berat_badan = 0, jadi log fisik yang valid selalu > 0
+    public function scopeFisikValid($query)
+    {
+        return $query->where('berat_badan', '>', 0);
+    }
+
+    // Profil gabungan untuk perhitungan kalori/rekomendasi: biodata terbaru (tanggal lahir, gender,
+    // aktivitas, alergi, anggaran) ditambah tinggi & berat dari log fisik valid terbaru.
+    public static function profilGabungan(int $userId): ?self
+    {
+        return static::gabungkan(
+            static::where('user_id', $userId)->latest()->latest('id')->first(),
+            static::where('user_id', $userId)->fisikValid()->latest()->latest('id')->first(),
+        );
+    }
+
+    public static function gabungkan(?self $biodata, ?self $fisik): ?self
+    {
+        if (! $biodata) {
+            return $fisik;
+        }
+
+        $profil = clone $biodata;
+        // Tanpa log fisik, TB/BB dikosongkan agar rumus kalori memakai nilai bawaan, bukan 0
+        $profil->tinggi_badan = $fisik?->tinggi_badan;
+        $profil->berat_badan  = $fisik?->berat_badan;
+
+        return $profil;
+    }
+
     public function isBiodata(): bool
     {
         if ($this->jenis_catatan !== null) {

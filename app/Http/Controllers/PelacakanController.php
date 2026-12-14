@@ -17,15 +17,18 @@ class PelacakanController extends Controller
         $rentang = $request->query('rentang', '7');
         $jenis   = $request->query('jenis', 'semua');
 
+        // Record biodata awal (berat_badan = 0) bukan log fisik: tidak tampil di tabel riwayat maupun grafik
         $semuaRiwayat = DataKesehatan::where('user_id', $userId)
+            ->where('berat_badan', '>', 0)
             ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->get();
 
         $terbaru = $semuaRiwayat->first();
         $profilBelumLengkap = ! $terbaru || ! $terbaru->tinggi_badan || ! $terbaru->berat_badan;
 
         // Filter rentang waktu grafik (FR5)
-        $queryGrafik = DataKesehatan::where('user_id', $userId);
+        $queryGrafik = DataKesehatan::where('user_id', $userId)->where('berat_badan', '>', 0);
         if ($rentang === '30') {
             $queryGrafik->where('created_at', '>=', now()->subDays(30));
         }
@@ -36,8 +39,10 @@ class PelacakanController extends Controller
         }
         $riwayatGrafik = $koleksiGrafik->reverse()->values();
 
-        // Target kalori harian: rumus yang sama dengan dasar rekomendasi menu kantin
-        $targetKalori = Rekomendasi::kebutuhanKalori($terbaru);
+        // Target kalori harian memakai biodata terbaru (tanggal lahir, gender, aktivitas) + TB/BB fisik terbaru,
+        // rumus yang sama dengan dasar rekomendasi menu kantin
+        $profil = DataKesehatan::profilGabungan($userId);
+        $targetKalori = Rekomendasi::kebutuhanKalori($profil);
 
         $sarapan = (int) ($terbaru->sarapan_kkal ?? 0);
         $siang   = (int) ($terbaru->siang_kkal ?? 0);

@@ -3,13 +3,17 @@
 namespace Tests\Feature;
 
 use App\Models\DataKesehatan;
+use App\Models\JadwalKonsultasi;
 use App\Models\MenuKantin;
 use App\Models\RekomendasiMenu;
+use App\Models\SesiKonsultasi;
 use App\Models\User;
 use App\Support\Rekomendasi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class FiturGiziBaruTest extends TestCase
@@ -40,24 +44,101 @@ class FiturGiziBaruTest extends TestCase
         $mhs = $this->user('mahasiswa');
         MenuKantin::create(['nama_menu' => 'Ayam Rebus', 'kategori' => 'makanan', 'kalori' => 600, 'harga' => 15000, 'status_verifikasi' => 'Terverifikasi']);
 
-        $this->actingAs($mhs)->post(route('kesehatan.store'), [
-            'tinggi_badan' => 170, 'berat_badan' => 60, 'jenis_kelamin' => 'Laki-laki',
-            'tanggal_lahir' => now()->subYears(20)->subDay()->toDateString(), 'aktivitas_harian' => 'berat',
+        $this->actingAs($mhs)->post(route('biodata.store'), [
+            'jenis_kelamin' => 'Laki-laki', 'tanggal_lahir' => now()->subYears(20)->subDay()->toDateString(), 'aktivitas_harian' => 'berat',
         ])->assertSessionHasNoErrors();
+        $this->travel(1)->minutes();
+        $this->post(route('kesehatan.store'), ['tinggi_badan' => 170, 'berat_badan' => 60])->assertSessionHasNoErrors();
 
         $this->get(route('kesehatan.index'))->assertOk()->assertViewHas('targetKalori', 2704)->assertSee('of 2,704 Kcal');
         $this->get(route('kesehatan.rekomendasi'))->assertOk()
             ->assertViewHas('kebutuhanKalori', 2704)->assertSee('Target 2,704 kkal/hari (aktivitas berat)');
-        $this->assertEquals(2704, RekomendasiMenu::sole()->kebutuhan_kalori);
+        // Rekomendasi dihitung otomatis oleh sistem, tidak lagi disimpan sebagai histori
+        $this->assertSame(0, RekomendasiMenu::count());
 
-        // Ganti aktivitas lewat log harian: target di kedua halaman ikut berubah
-        $this->travel(1)->minutes();
-        $this->post(route('kesehatan.store'), ['mode_input' => 'harian', 'berat_badan' => 60, 'aktivitas_harian' => 'ringan']);
+        // Ganti aktivitas lewat biodata: target di kedua halaman ikut berubah tanpa log fisik baru
+        $this->post(route('biodata.store'), ['jenis_kelamin' => 'Laki-laki', 'tanggal_lahir' => now()->subYears(20)->subDay()->toDateString(), 'aktivitas_harian' => 'ringan']);
         $this->get(route('kesehatan.index'))->assertViewHas('targetKalori', 2155);
         $this->get(route('kesehatan.rekomendasi'))->assertViewHas('kebutuhanKalori', 2155);
 
-        $this->post(route('kesehatan.store'), ['berat_badan' => 60, 'aktivitas_harian' => 'ekstrem'])
-            ->assertSessionHasErrors('aktivitas_harian');
+        $this->post(route('biodata.store'), ['aktivitas_harian' => 'ekstrem'])->assertSessionHasErrors('aktivitas_harian');
+    }
+
+    public function test_biodata_mahasiswa_disimpan_tanpa_menduplikasi_log_fisik(): void
+    {
+        $mhs = $this->user('mahasiswa');
+        $this->assertSame(url('/biodata'), route('biodata.index'));
+        $this->assertSame(route('biodata.index'), route('biodata.create'));
+
+        $this->actingAs($mhs)->get(route('biodata.create'))->assertOk()
+            ->assertSee('Identitas Mahasiswa')->assertSee('Parameter Fisik')->assertSee('1.375x')->assertSee('1.725x')
+            ->assertSee('Estimasi Target Kalori')->assertSee('Alergi &amp; Pantangan', false)->assertSee('anggaran_makan')
+            ->assertSee(route('kesehatan.create'))->assertSee('Isi TB &amp; BB Sekarang', false);
+
+        $biodata = [
+            'tanggal_lahir' => now()->subYears(21)->subDay()->toDateString(), 'jenis_kelamin' => 'Perempuan',
+            'aktivitas_harian' => 'ringan', 'alergi' => 'Kacang, Udang', 'anggaran_makan' => 30000, 'riwayat_penyakit' => 'Maag',
+        ];
+        $this->post(route('biodata.store'), $biodata)->assertRedirect(route('biodata.index'))->assertSessionHasNoErrors();
+
+        // Belum ada record: dibuat record biodata awal tanpa pengukuran fisik
+        $awal = DataKesehatan::sole();
+        $this->assertEquals(0, $awal->tinggi_badan);
+        $this->assertEquals(0, $awal->berat_badan);
+        $this->assertSame(21, (int) $awal->umur);
+        $this->assertSame('perempuan', $awal->gender);
+        $this->assertSame(now('Asia/Jakarta')->toDateString(), \Carbon\Carbon::parse($awal->tanggal_input)->toDateString());
+
+        // Record biodata awal tidak tampil di riwayat/grafik, profil dianggap belum lengkap
+        $this->get(route('kesehatan.index'))->assertOk()
+            ->assertViewHas('riwayat', fn ($r) => $r->isEmpty())
+            ->assertViewHas('riwayatGrafik', fn ($r) => $r->isEmpty())
+            ->assertViewHas('profilBelumLengkap', true);
+        // ...dan tidak ikut dianalisis di dashboard ahli gizi
+        $gizi = $this->user('ahli_gizi');
+        $this->actingAs($gizi)->get(route('gizi.dashboard'))->assertSee('Data belum cukup untuk dianalisis.');
+
+        // Simpan ulang biodata: record yang sama diperbarui
+        $this->actingAs($mhs)->post(route('biodata.store'), ['aktivitas_harian' => 'sedang'] + $biodata);
+        $this->assertSame(1, DataKesehatan::count());
+        $this->assertSame('sedang', DataKesehatan::sole()->aktivitas_harian);
+
+        // Halaman input menampilkan banner biodata aktif; log fisik baru mewarisi biodata
+        $this->get(route('kesehatan.create'))->assertOk()->assertSee('Biodata aktif')->assertSee('Kacang, Udang')
+            ->assertSee('sarapan_kkal')->assertSee('energi_harian')->assertSee(route('biodata.create'));
+        $this->travel(1)->minutes();
+        $this->post(route('kesehatan.store'), [
+            'tinggi_badan' => 160, 'berat_badan' => 55, 'sarapan_kkal' => 400, 'siang_kkal' => 600, 'malam_kkal' => 500,
+            'energi_harian' => 7, 'catatan' => 'Jalan pagi',
+        ])->assertRedirect(route('kesehatan.index'));
+
+        $log = DataKesehatan::where('berat_badan', '>', 0)->sole();
+        $this->assertSame(1500, (int) $log->kalori_harian);
+        $this->assertSame(7, (int) $log->energi_harian);
+        $this->assertSame('Kacang, Udang', $log->alergi);
+        $this->assertSame('perempuan', $log->gender);
+        $this->assertSame('sedang', $log->aktivitas_harian);
+        $this->assertSame(30000, (int) $log->anggaran_makan);
+        $this->assertSame('Maag', $log->riwayat_penyakit);
+        $this->assertSame(21, (int) $log->umur);
+
+        $this->get(route('kesehatan.index'))->assertViewHas('riwayat', fn ($r) => $r->count() === 1)
+            ->assertViewHas('profilBelumLengkap', false);
+        $this->get(route('biodata.index'))->assertSee('160')->assertSee('55')->assertSee('Catat TB &amp; BB Baru', false);
+
+        // Ubah biodata setelah ada log: log terbaru diperbarui, tidak ada log fisik baru
+        $this->travel(1)->minutes();
+        $this->post(route('biodata.store'), ['alergi' => 'Telur'] + $biodata);
+        $this->assertSame(2, DataKesehatan::count());
+        $this->assertSame('Telur', $log->fresh()->alergi);
+        $this->assertEquals(55, $log->fresh()->berat_badan);
+
+        // Log berikutnya cukup BB saja: TB diwarisi dari log fisik terakhir
+        $this->post(route('kesehatan.store'), ['berat_badan' => 54])->assertSessionHasNoErrors();
+        $this->assertEquals(160, DataKesehatan::latest('id')->first()->tinggi_badan);
+        $this->assertSame('Telur', DataKesehatan::latest('id')->first()->alergi);
+
+        $this->post(route('biodata.store'), ['tanggal_lahir' => now()->addDay()->toDateString()])->assertSessionHasErrors('tanggal_lahir');
     }
 
     public function test_dashboard_gizi_menampilkan_sebaran_aktivitas_dari_catatan_terbaru(): void
@@ -125,39 +206,151 @@ class FiturGiziBaruTest extends TestCase
         $this->assertModelMissing($menu);
     }
 
-    public function test_akun_kantin_harus_diverifikasi_ahli_gizi_sebelum_login(): void
+    public function test_hanya_ahli_gizi_yang_menunggu_verifikasi_admin(): void
     {
-        $this->post('/register', ['name' => 'Kantin Baru', 'email' => 'kantin.baru@example.test', 'password' => 'password123', 'role' => 'kantin'])
-            ->assertRedirect(route('login.role', 'kantin'))->assertSessionHas('success', 'Registrasi berhasil. Tunggu verifikasi Ahli Gizi sebelum login.');
-        $this->assertGuest();
-        $akun = User::where('email', 'kantin.baru@example.test')->sole();
-        $this->assertSame('Menunggu Verifikasi', $akun->status_verifikasi);
-
-        $login = ['email' => $akun->email, 'password' => 'password123', 'role' => 'kantin'];
-        $this->post('/login', $login)->assertSessionHasErrors(['email' => 'Akun kantin belum diverifikasi Ahli Gizi. Tunggu verifikasi sebelum login.']);
-        $this->assertGuest();
-
-        // Mahasiswa dan kantin tidak bisa membuka halaman verifikasi
-        $this->actingAs($this->user('mahasiswa'))->get(route('gizi.kantin.index'))->assertRedirect(route('kesehatan.index'));
-        $this->patch(route('gizi.kantin.verifikasi', $akun->id), ['status_verifikasi' => 'Terverifikasi'])->assertRedirect(route('kesehatan.index'));
-
-        $gizi = $this->user('ahli_gizi');
-        $this->actingAs($gizi)->get(route('gizi.dashboard'))->assertSee(route('gizi.kantin.index'));
-        $this->get(route('gizi.kantin.index'))->assertOk()->assertSee('Menunggu Verifikasi (1)')->assertSee('kantin.baru@example.test');
-        $this->patch(route('gizi.kantin.verifikasi', $akun->id), ['status_verifikasi' => 'Asal'])->assertSessionHasErrors('status_verifikasi');
-        // Hanya akun kantin yang bisa diverifikasi lewat halaman ini
-        $this->patch(route('gizi.kantin.verifikasi', $this->user('mahasiswa')->id), ['status_verifikasi' => 'Terverifikasi'])->assertNotFound();
-        $this->patch(route('gizi.kantin.verifikasi', $akun->id), ['status_verifikasi' => 'Terverifikasi'])->assertSessionHasNoErrors();
-        $this->assertSame('Terverifikasi', $akun->fresh()->status_verifikasi);
+        // Alur verifikasi akun kantin oleh Ahli Gizi sudah dihapus
+        $this->assertFalse(Route::has('gizi.kantin.index'));
+        $this->assertFalse(Route::has('gizi.kantin.verifikasi'));
+        $this->assertFileDoesNotExist(resource_path('views/Gizi/akun_kantin.blade.php'));
+        $this->actingAs($this->user('ahli_gizi'))->get('/gizi/akun-kantin')->assertNotFound();
+        $this->get(route('gizi.dashboard'))->assertDontSee('Akun Kantin');
         auth()->logout();
 
-        $this->post('/login', $login)->assertRedirect(route('kantin.dashboard'));
+        // Kantin langsung terverifikasi dan masuk ke dashboard kantin
+        $this->post('/register', ['name' => 'Kantin Baru', 'email' => 'kantin.baru@example.test', 'password' => 'password123', 'role' => 'kantin'])
+            ->assertRedirect(route('kantin.dashboard'));
+        $kantin = User::where('email', 'kantin.baru@example.test')->sole();
+        $this->assertAuthenticatedAs($kantin);
+        $this->assertSame('Terverifikasi', $kantin->status_verifikasi);
+        $this->assertSame('Aktif', $kantin->status_akun);
+        $this->post('/logout');
+        $this->post('/login', ['email' => $kantin->email, 'password' => 'password123', 'role' => 'kantin'])->assertRedirect(route('kantin.dashboard'));
         $this->post('/logout');
 
-        // Verifikasi bisa dicabut lagi oleh ahli gizi
-        $this->actingAs($gizi)->patch(route('gizi.kantin.verifikasi', $akun->id), ['status_verifikasi' => 'Menunggu Verifikasi']);
+        // Mahasiswa juga langsung aktif dan diarahkan ke input kesehatan
+        $this->post('/register', ['name' => 'Mhs Baru', 'email' => 'mhs.baru@example.test', 'password' => 'password123', 'role' => 'mahasiswa'])
+            ->assertRedirect(route('kesehatan.create'));
+        $this->assertSame('Terverifikasi', User::where('email', 'mhs.baru@example.test')->value('status_verifikasi'));
+        $this->post('/logout');
+
+        // Ahli gizi menunggu verifikasi Admin
+        $this->post('/register', ['name' => 'Gizi Baru', 'email' => 'gizi.baru@example.test', 'password' => 'password123', 'role' => 'ahli_gizi'])
+            ->assertRedirect(route('login.role', 'ahli_gizi'))
+            ->assertSessionHas('success', fn ($pesan) => str_contains($pesan, 'menunggu verifikasi Admin'));
+        $this->assertGuest();
+        $gizi = User::where('email', 'gizi.baru@example.test')->sole();
+        $this->assertSame('Menunggu Verifikasi', $gizi->status_verifikasi);
+
+        $login = ['email' => $gizi->email, 'password' => 'password123', 'role' => 'ahli_gizi'];
+        $this->post('/login', $login)->assertSessionHasErrors(['email' => 'Akun belum terverifikasi atau dinonaktifkan. Hubungi Admin.']);
+        $this->assertGuest();
+
+        // Admin memverifikasi lewat Manajemen Akun
+        $this->actingAs($this->user('admin'))->put(route('admin.akun.update', $gizi->id), [
+            'name' => $gizi->name, 'email' => $gizi->email, 'role' => 'ahli_gizi',
+            'status_akun' => 'Aktif', 'status_verifikasi' => 'Terverifikasi',
+        ])->assertSessionHasNoErrors();
         auth()->logout();
-        $this->post('/login', $login)->assertSessionHasErrors('email');
+        $this->post('/login', $login)->assertRedirect(route('gizi.dashboard'));
+        $this->post('/logout');
+
+        // Akun yang dinonaktifkan Admin mendapat pesan umum yang sama
+        $kantin->forceFill(['status_akun' => 'Nonaktif'])->save();
+        $this->post('/login', ['email' => $kantin->email, 'password' => 'password123', 'role' => 'kantin'])
+            ->assertSessionHasErrors(['email' => 'Akun belum terverifikasi atau dinonaktifkan. Hubungi Admin.']);
+    }
+
+    public function test_admin_crud_menu_kantin_dengan_foto(): void
+    {
+        Storage::fake('public');
+        $isi = ['nama_menu' => 'Gado-gado', 'nama_kantin' => 'Kantin Pusat', 'lokasi_kantin' => 'Gedung A',
+            'kategori' => 'makanan', 'kalori' => 400, 'nilai_gizi' => 'Protein 15g', 'harga' => 12000, 'deskripsi' => 'Sayur rebus saus kacang'];
+
+        // Selain admin tidak bisa memakai route CRUD admin
+        $this->actingAs($this->user('kantin'))->post(route('admin.menu.store'), $isi)->assertRedirect(route('kantin.dashboard'));
+        $this->assertSame(0, MenuKantin::count());
+
+        $admin = $this->user('admin');
+        $this->actingAs($admin)->get(route('admin.menu.index'))->assertOk()
+            ->assertSee('+ Tambah Menu Kantin')->assertSee('enctype="multipart/form-data"', false)
+            ->assertSee(route('admin.menu.store'))->assertSee(route('admin.menu.index'));
+
+        $this->post(route('admin.menu.store'), ['foto' => UploadedFile::fake()->create('a.pdf', 10, 'application/pdf')] + $isi)
+            ->assertSessionHasErrors('foto');
+        $this->post(route('admin.menu.store'), ['nama_menu' => ''] + $isi)->assertSessionHasErrors('nama_menu');
+
+        // create() dipakai agar tes tidak butuh ekstensi GD
+        $this->post(route('admin.menu.store'), ['foto' => UploadedFile::fake()->create('a.jpg', 10, 'image/jpeg')] + $isi)
+            ->assertRedirect(route('admin.menu.index'))->assertSessionHasNoErrors();
+        $menu = MenuKantin::sole();
+        $this->assertSame('Menunggu Verifikasi', $menu->status_verifikasi);
+        $this->assertSame('Kantin Pusat', $menu->nama_kantin);
+        $this->assertStringStartsWith('menu/', $menu->foto);
+        Storage::disk('public')->assertExists($menu->foto);
+
+        $this->get(route('admin.menu.index'))->assertSee('Gado-gado')->assertSee('storage/'.$menu->foto)
+            ->assertSee(route('admin.menu.update', $menu->id))->assertSee(route('admin.menu.destroy', $menu->id))
+            ->assertSee('Edit')->assertSee('Hapus');
+
+        // Menu yang sudah diverifikasi lalu diubah Admin kembali menunggu verifikasi; foto lama diganti
+        $menu->forceFill(['status_verifikasi' => 'Terverifikasi', 'tanggal_verifikasi' => now()->toDateString()])->save();
+        $fotoLama = $menu->foto;
+        $this->put(route('admin.menu.update', $menu->id), ['nama_menu' => 'Gado-gado Spesial', 'harga' => 15000,
+            'foto' => UploadedFile::fake()->create('b.png', 10, 'image/png')] + $isi)
+            ->assertRedirect(route('admin.menu.index'))->assertSessionHasNoErrors();
+        $menu->refresh();
+        $this->assertSame('Gado-gado Spesial', $menu->nama_menu);
+        $this->assertEquals(15000, $menu->harga);
+        $this->assertSame('Menunggu Verifikasi', $menu->status_verifikasi);
+        $this->assertNull($menu->tanggal_verifikasi);
+        $this->assertNotSame($fotoLama, $menu->foto);
+        Storage::disk('public')->assertMissing($fotoLama);
+        Storage::disk('public')->assertExists($menu->foto);
+
+        // Ubah tanpa foto baru: foto tetap; hapus_foto menghapusnya
+        $this->put(route('admin.menu.update', $menu->id), $isi);
+        $this->assertSame($menu->foto, $menu->fresh()->foto);
+        $fotoSekarang = $menu->foto;
+        $this->put(route('admin.menu.update', $menu->id), ['hapus_foto' => 1] + $isi);
+        $this->assertNull($menu->fresh()->foto);
+        Storage::disk('public')->assertMissing($fotoSekarang);
+
+        // Menu menunggu verifikasi muncul untuk Ahli Gizi
+        $this->actingAs($this->user('ahli_gizi'))->get(route('gizi.menu.index'))->assertSee('Gado-gado');
+
+        $this->actingAs($admin)->put(route('admin.menu.update', $menu->id), ['foto' => UploadedFile::fake()->create('c.webp', 10, 'image/webp')] + $isi);
+        $fotoAkhir = $menu->fresh()->foto;
+        $this->delete(route('admin.menu.destroy', $menu->id))->assertRedirect(route('admin.menu.index'));
+        $this->assertModelMissing($menu);
+        Storage::disk('public')->assertMissing($fotoAkhir);
+        $this->delete(route('admin.menu.destroy', 999))->assertNotFound();
+    }
+
+    public function test_dashboard_gizi_rekomendasi_otomatis_dan_tombol_progres(): void
+    {
+        $this->assertFalse(Route::has('gizi.rekomendasi.store'));
+        $gizi = $this->user('ahli_gizi');
+        [$klien, $lain] = [$this->user('mahasiswa'), $this->user('mahasiswa')];
+        foreach ([$klien, $lain] as $mhs) {
+            DataKesehatan::create(['user_id' => $mhs->id, 'tinggi_badan' => 165, 'berat_badan' => 55, 'tanggal_input' => now()->toDateString(), 'alergi' => 'Udang']);
+        }
+        // Record biodata awal (berat 0) tidak ikut rata-rata IMT
+        DataKesehatan::create(['user_id' => $this->user('mahasiswa')->id, 'tinggi_badan' => 0, 'berat_badan' => 0, 'tanggal_input' => now()->toDateString()]);
+
+        $jadwal = JadwalKonsultasi::create(['ahli_gizi_id' => $gizi->id, 'tanggal' => now()->addDay()->toDateString(),
+            'jam_mulai' => '09:00:00', 'jam_selesai' => '09:45:00', 'availability' => 'Dipesan']);
+        SesiKonsultasi::create(['jadwal_id' => $jadwal->id, 'mahasiswa_id' => $klien->id, 'tanggal' => $jadwal->tanggal, 'jadwal' => $jadwal->jam_mulai, 'status' => 'Terjadwal']);
+        MenuKantin::create(['nama_menu' => 'Baru', 'kategori' => 'makanan', 'kalori' => 300, 'harga' => 8000, 'status_verifikasi' => 'Menunggu Verifikasi']);
+
+        $this->actingAs($gizi)->get(route('gizi.dashboard'))->assertOk()
+            ->assertViewHas('insight', fn ($i) => $i['jumlah'] === 2 && $i['rataImt'] == 20.2)
+            ->assertViewHas('menuMenunggu', 1)
+            ->assertSee('2 mahasiswa')->assertSee('Verifikasi Menu Kantin')->assertSee('Jadwal Konsultasi')->assertSee('Edukasi Gizi')
+            ->assertSee('Daftar Rekam Kesehatan Mahasiswa')->assertSee('cariMahasiswa')
+            ->assertSee('chartStatusGizi')->assertSee('chartTrenImt')->assertSee('chartAktivitas')
+            ->assertSee(route('gizi.progres', $klien->id))->assertDontSee(route('gizi.progres', $lain->id))
+            ->assertDontSee('Beri Rekomendasi')->assertDontSee('Edit Rekomendasi');
+        $this->get(route('gizi.progres', $klien->id))->assertOk();
     }
 
     public function test_grafik_riwayat_memakai_sumbu_terpisah_dan_null_untuk_nilai_kosong(): void

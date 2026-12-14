@@ -95,8 +95,9 @@ return [
             'charset' => env('DB_CHARSET', 'utf8'),
             'prefix' => '',
             'prefix_indexes' => true,
-            'search_path' => env('DB_SCHEMA', 'public'),
-            'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Supabase: tabel aplikasi berada di schema "nutricare" dan koneksi wajib SSL
+            'search_path' => env('DB_SCHEMA', 'nutricare'),
+            'sslmode' => env('DB_SSLMODE', 'require'),
         ],
 
         'sqlsrv' => [

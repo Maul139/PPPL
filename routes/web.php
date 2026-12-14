@@ -63,6 +63,13 @@ Route::middleware(['auth', 'catat'])->group(function () {
     Route::middleware(['role:mahasiswa'])->group(function () {
         Route::post('/kesehatan/rekomendasi/{id}/simpan', [RekomendasiMenuController::class, 'simpan'])->whereNumber('id')->name('kesehatan.rekomendasi.simpan');
 
+        // Biodata (profil sekali isi, bisa diubah). GET /biodata punya dua nama: biodata.index dan biodata.create.
+        // Laravel menyimpan route per kunci "METHOD|...uri", jadi biodata.create didaftarkan dengan urutan method
+        // HEAD|GET agar tidak menimpa biodata.index dan tetap ada setelah `php artisan route:cache`.
+        Route::get('/biodata', [DataKesehatanController::class, 'biodata'])->name('biodata.index');
+        Route::match(['HEAD', 'GET'], '/biodata', [DataKesehatanController::class, 'biodata'])->name('biodata.create');
+        Route::post('/biodata', [DataKesehatanController::class, 'storeBiodata'])->name('biodata.store');
+
         Route::get('/kesehatan/input', [DataKesehatanController::class, 'create'])->name('kesehatan.create');
         Route::post('/kesehatan/store', [DataKesehatanController::class, 'store'])->name('kesehatan.store');
         Route::get('/kesehatan/riwayat', [PelacakanController::class, 'index'])->name('kesehatan.index');
@@ -104,9 +111,6 @@ Route::middleware(['auth', 'catat'])->group(function () {
 
         Route::get('/gizi/menu-kantin', [VerifikasiMenuController::class, 'index'])->name('gizi.menu.index');
         Route::patch('/gizi/menu-kantin/{id}/verifikasi', [VerifikasiMenuController::class, 'verifikasi'])->whereNumber('id')->name('gizi.menu.verifikasi');
-
-        Route::get('/gizi/akun-kantin', [GiziController::class, 'akunKantin'])->name('gizi.kantin.index');
-        Route::patch('/gizi/akun-kantin/{id}/verifikasi', [GiziController::class, 'verifikasiKantin'])->whereNumber('id')->name('gizi.kantin.verifikasi');
     });
 
     // Route khusus Admin
@@ -119,6 +123,9 @@ Route::middleware(['auth', 'catat'])->group(function () {
         Route::get('/admin/log', [AdminController::class, 'log'])->name('admin.log');
 
         Route::get('/admin/menu', [AdminController::class, 'menu'])->name('admin.menu.index');
+        Route::post('/admin/menu/store', [AdminController::class, 'store'])->name('admin.menu.store');
+        Route::put('/admin/menu/update/{id}', [AdminController::class, 'update'])->whereNumber('id')->name('admin.menu.update');
+        Route::delete('/admin/menu/delete/{id}', [AdminController::class, 'destroy'])->whereNumber('id')->name('admin.menu.destroy');
     });
 
     // Route khusus Pihak Kantin

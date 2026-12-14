@@ -26,7 +26,7 @@ class ApplicationFlowTest extends TestCase
             'role' => 'mahasiswa',
         ])->assertRedirect(route('kesehatan.create'));
 
-        $this->get('/biodata')->assertNotFound();
+        $this->get('/biodata')->assertOk();
         $this->get('/kesehatan/input')->assertOk();
         $this->post('/kesehatan/store', ['tinggi_badan' => 0, 'berat_badan' => 62])
             ->assertSessionHasErrors('tinggi_badan');
@@ -110,9 +110,10 @@ class ApplicationFlowTest extends TestCase
         $this->post('/login', ['email' => $admin->email, 'password' => 'password', 'role' => 'admin'])
             ->assertRedirect(route('admin.dashboard'));
         MenuKantin::create(['nama_menu' => "Nasi 'Spesial'", 'kategori' => 'makanan', 'kalori' => 350, 'harga' => 12000]);
-        $this->get('/admin/dashboard')->assertOk()->assertDontSee(route('admin.menu.index'))->assertDontSee('Spesial');
-        $this->get(route('admin.menu.index'))->assertOk()->assertSee('Spesial')->assertDontSee('Tambah Menu')->assertDontSee('Hapus');
-        $this->post('/admin/menu/store')->assertNotFound();
+        // Navigasi admin memuat Menu Kantin; halaman menu kini mendukung CRUD penuh
+        $this->get('/admin/dashboard')->assertOk()->assertSee(route('admin.menu.index'))->assertDontSee('Spesial');
+        $this->get(route('admin.menu.index'))->assertOk()->assertSee('Spesial')->assertSee('+ Tambah Menu Kantin')->assertSee('Hapus');
+        $this->post('/admin/menu/store')->assertSessionHasErrors(['nama_menu', 'kategori', 'kalori', 'harga']);
     }
 
     public function test_menu_is_shown_to_students_only_after_verification(): void

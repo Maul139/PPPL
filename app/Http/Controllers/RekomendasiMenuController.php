@@ -4,20 +4,21 @@ namespace App\Http\Controllers;
 
 use App\Models\DataKesehatan;
 use App\Models\MenuKantin;
-use App\Models\RekomendasiMenu;
 use App\Support\Rekomendasi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 // FR3 Rekomendasi Menu. Control object di sequence diagram FR3: "Cek Data Kesehatan", "Cari Menu Sesuai",
-// "Tampilkan Rekomendasi". Menyusun rekomendasi lewat App\Support\Rekomendasi dan menyimpan menu pilihan.
+// "Tampilkan Rekomendasi". Rekomendasi menu personal dihitung 100% otomatis oleh sistem (App\Support\Rekomendasi)
+// dari data kesehatan mahasiswa; ahli gizi tidak mengisi rekomendasi secara manual.
 class RekomendasiMenuController extends Controller
 {
     public function index(Request $request)
     {
-        $terbaru = DataKesehatan::where('user_id', Auth::id())
-            ->latest()
-            ->first();
+        // Gabungkan log fisik valid terbaru (TB/BB) dengan biodata terbaru (alergi, anggaran, aktivitas, dst.)
+        $fisik = DataKesehatan::where('user_id', Auth::id())->where('berat_badan', '>', 0)->latest()->latest('id')->first();
+        $biodata = DataKesehatan::where('user_id', Auth::id())->latest()->latest('id')->first();
+        $terbaru = DataKesehatan::gabungkan($biodata, $fisik);
 
         $waktuMakan   = $request->query('waktu', 'semua');
         $kataKunci    = trim((string) $request->query('q', ''));
@@ -30,9 +31,11 @@ class RekomendasiMenuController extends Controller
 
         if ($kataKunci !== '') {
             $query->where(function ($q) use ($kataKunci) {
-                $q->where('nama_menu', 'like', "%{$kataKunci}%")
-                  ->orWhere('nilai_gizi', 'like', "%{$kataKunci}%")
-                  ->orWhere('deskripsi', 'like', "%{$kataKunci}%");
+                // LOWER(kolom) LIKE ? : pencarian tidak peka huruf besar/kecil, standar PostgreSQL
+                $pola = '%'.mb_strtolower($kataKunci).'%';
+                $q->whereRaw('LOWER(nama_menu) LIKE ?', [$pola])
+                  ->orWhereRaw('LOWER(nilai_gizi) LIKE ?', [$pola])
+                  ->orWhereRaw('LOWER(deskripsi) LIKE ?', [$pola]);
             });
         }
 
@@ -76,22 +79,6 @@ class RekomendasiMenuController extends Controller
             $pilihan = Rekomendasi::menuHarian($menus, $kalori, $anggaranUser, Rekomendasi::alergi($terbaru->alergi), $terbaru->preferensi_makanan);
             $rekomendasiIds = $pilihan->pluck('id')->all();
 
-            // FR-41: rekomendasi bawaan (tanpa filter) disimpan sebagai histori; sekali per menu per hari
-            if ($kataKunci === '' && $waktuMakan === 'semua') {
-                $alergiTercatat = Rekomendasi::alergi($terbaru->alergi);
-                foreach ($pilihan as $menu) {
-                    RekomendasiMenu::firstOrCreate(
-                        ['mahasiswa_id' => Auth::id(), 'menu_id' => $menu->id, 'tanggal_pembuatan' => now('Asia/Jakarta')->toDateString()],
-                        [
-                            'kebutuhan_kalori' => $kalori,
-                            'nilai_gizi' => $menu->nilai_gizi ?: $menu->kalori.' kkal',
-                            'estimasi_biaya' => $menu->harga,
-                            'kesesuaian_alergi' => $alergiTercatat ? 'Bebas dari: '.implode(', ', array_map('ucfirst', $alergiTercatat)) : 'Tidak ada alergi tercatat',
-                            'kesesuaian_preferensi' => $terbaru->preferensi_makanan,
-                        ],
-                    );
-                }
-            }
             $menus = $menus->sortBy(fn ($m) => [in_array($m->id, $rekomendasiIds, true) ? 0 : 1, abs($m->kalori - $kalori / 3)])->values();
         }
 
