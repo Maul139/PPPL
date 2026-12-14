@@ -9,6 +9,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 
+// FR10 Manajemen Akun. Control object di sequence diagram FR10: "Kelola Akun Pengguna".
+// Admin membuat, mengubah, menonaktifkan, dan menghapus akun. "Catat Log Aktivitas" ada di middleware CatatAktivitas.
 class AkunController extends Controller
 {
     private const PERAN = ['mahasiswa' => 'Mahasiswa', 'ahli_gizi' => 'Ahli Gizi', 'admin' => 'Admin', 'kantin' => 'Pihak Kantin',];

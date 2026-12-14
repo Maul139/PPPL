@@ -7,6 +7,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+// FR10 Manajemen Akun. Control object di sequence diagram FR10: "Catat Log Aktivitas".
 class CatatAktivitas
 {
     // Mencatat setiap perubahan data yang berhasil oleh pengguna yang login

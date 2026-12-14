@@ -10,6 +10,13 @@ use App\Http\Controllers\KonsultasiController;
 use App\Http\Controllers\EdukasiController;
 use App\Http\Controllers\NotifikasiController;
 use App\Http\Controllers\KantinController;
+use App\Http\Controllers\PelacakanController;
+use App\Http\Controllers\RekomendasiMenuController;
+use App\Http\Controllers\MenuSehatKantinController;
+use App\Http\Controllers\PengingatController;
+use App\Http\Controllers\DashboardGiziController;
+use App\Http\Controllers\VerifikasiMenuController;
+use App\Http\Controllers\StatistikController;
 
 /*
 |--------------------------------------------------------------------------
@@ -54,31 +61,37 @@ Route::middleware(['auth', 'catat'])->group(function () {
 
     // Route khusus Mahasiswa
     Route::middleware(['role:mahasiswa'])->group(function () {
-        Route::post('/kesehatan/rekomendasi/{id}/simpan', [DataKesehatanController::class, 'simpanMenu'])->whereNumber('id')->name('kesehatan.rekomendasi.simpan');
+        Route::post('/kesehatan/rekomendasi/{id}/simpan', [RekomendasiMenuController::class, 'simpan'])->whereNumber('id')->name('kesehatan.rekomendasi.simpan');
 
         Route::get('/kesehatan/input', [DataKesehatanController::class, 'create'])->name('kesehatan.create');
         Route::post('/kesehatan/store', [DataKesehatanController::class, 'store'])->name('kesehatan.store');
-        Route::get('/kesehatan/riwayat', [DataKesehatanController::class, 'index'])->name('kesehatan.index');
-        Route::get('/kesehatan/kantin', [DataKesehatanController::class, 'kantin'])->name('kesehatan.kantin');
+        Route::get('/kesehatan/riwayat', [PelacakanController::class, 'index'])->name('kesehatan.index');
+        Route::get('/kesehatan/kantin', [MenuSehatKantinController::class, 'index'])->name('kesehatan.kantin');
 
         Route::get('/kesehatan/{id}/edit', [DataKesehatanController::class, 'edit'])->whereNumber('id')->name('kesehatan.edit');
         Route::put('/kesehatan/{id}', [DataKesehatanController::class, 'update'])->whereNumber('id')->name('kesehatan.update');
         Route::delete('/kesehatan/{id}', [DataKesehatanController::class, 'destroy'])->whereNumber('id')->name('kesehatan.destroy');
 
-        Route::get('/kesehatan/rekomendasi', [DataKesehatanController::class, 'rekomendasi'])->name('kesehatan.rekomendasi');
+        Route::get('/kesehatan/rekomendasi', [RekomendasiMenuController::class, 'index'])->name('kesehatan.rekomendasi');
 
         Route::post('/konsultasi/jadwal/{id}/pesan-sesi', [KonsultasiController::class, 'booking'])->whereNumber('id')->name('konsultasi.booking');
         Route::post('/edukasi/{id}/simpan', [EdukasiController::class, 'simpan'])->whereNumber('id')->name('edukasi.simpan');
 
-        Route::get('/pengingat', [NotifikasiController::class, 'index'])->name('notifikasi.index');
-        Route::post('/pengingat', [NotifikasiController::class, 'store'])->name('notifikasi.store');
-        Route::patch('/pengingat/{id}', [NotifikasiController::class, 'toggle'])->whereNumber('id')->name('notifikasi.toggle');
-        Route::delete('/pengingat/{id}', [NotifikasiController::class, 'destroy'])->whereNumber('id')->name('notifikasi.destroy');
+        Route::get('/pengingat', [PengingatController::class, 'index'])->name('notifikasi.index');
+        Route::post('/pengingat', [PengingatController::class, 'store'])->name('notifikasi.store');
+        Route::patch('/pengingat/{id}', [PengingatController::class, 'toggle'])->whereNumber('id')->name('notifikasi.toggle');
+        Route::delete('/pengingat/{id}', [PengingatController::class, 'destroy'])->whereNumber('id')->name('notifikasi.destroy');
+
+        // Pusat notifikasi in-app (FR7). Nama notifikasi.index sudah dipakai halaman pengaturan pengingat
+        Route::get('/notifikasi', [NotifikasiController::class, 'index'])->name('notifikasi.pusat');
+        Route::patch('/notifikasi/baca-semua', [NotifikasiController::class, 'bacaSemua'])->name('notifikasi.baca.semua');
+        Route::patch('/notifikasi/{id}/baca', [NotifikasiController::class, 'baca'])->whereNumber('id')->name('notifikasi.baca');
+        Route::post('/notifikasi/{id}/buka', [NotifikasiController::class, 'buka'])->whereNumber('id')->name('notifikasi.buka');
     });
 
     // Route khusus Ahli Gizi
     Route::middleware(['role:ahli_gizi'])->group(function () {
-        Route::get('/gizi/dashboard', [GiziController::class, 'index'])->name('gizi.dashboard');
+        Route::get('/gizi/dashboard', [DashboardGiziController::class, 'index'])->name('gizi.dashboard');
         Route::get('/gizi/mahasiswa/{id}', [GiziController::class, 'progres'])->whereNumber('id')->name('gizi.progres');
 
         Route::post('/konsultasi/jadwal', [KonsultasiController::class, 'storeJadwal'])->name('konsultasi.jadwal.store');
@@ -89,8 +102,8 @@ Route::middleware(['auth', 'catat'])->group(function () {
         Route::put('/edukasi/{id}', [EdukasiController::class, 'update'])->whereNumber('id')->name('edukasi.update');
         Route::delete('/edukasi/{id}', [EdukasiController::class, 'destroy'])->whereNumber('id')->name('edukasi.destroy');
 
-        Route::get('/gizi/menu-kantin', [GiziController::class, 'menuKantin'])->name('gizi.menu.index');
-        Route::patch('/gizi/menu-kantin/{id}/verifikasi', [GiziController::class, 'verifikasiMenu'])->whereNumber('id')->name('gizi.menu.verifikasi');
+        Route::get('/gizi/menu-kantin', [VerifikasiMenuController::class, 'index'])->name('gizi.menu.index');
+        Route::patch('/gizi/menu-kantin/{id}/verifikasi', [VerifikasiMenuController::class, 'verifikasi'])->whereNumber('id')->name('gizi.menu.verifikasi');
 
         Route::get('/gizi/akun-kantin', [GiziController::class, 'akunKantin'])->name('gizi.kantin.index');
         Route::patch('/gizi/akun-kantin/{id}/verifikasi', [GiziController::class, 'verifikasiKantin'])->whereNumber('id')->name('gizi.kantin.verifikasi');
@@ -98,7 +111,7 @@ Route::middleware(['auth', 'catat'])->group(function () {
 
     // Route khusus Admin
     Route::middleware(['role:admin'])->group(function () {
-        Route::get('/admin/dashboard', [AdminController::class, 'index'])->name('admin.dashboard');
+        Route::get('/admin/dashboard', [StatistikController::class, 'index'])->name('admin.dashboard');
         Route::get('/admin/akun', [AkunController::class, 'index'])->name('admin.akun.index');
         Route::post('/admin/akun', [AkunController::class, 'store'])->name('admin.akun.store');
         Route::put('/admin/akun/{user}', [AkunController::class, 'update'])->whereNumber('user')->name('admin.akun.update');

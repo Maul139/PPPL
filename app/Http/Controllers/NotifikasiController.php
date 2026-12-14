@@ -2,49 +2,50 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\PengaturanNotifikasi;
-use Illuminate\Http\Request;
+use App\Models\Notifikasi;
+use App\Support\Pengingat;
 use Illuminate\Support\Facades\Auth;
 
+// FR7 Pengingat (pusat notifikasi in-app mahasiswa). Control object di sequence diagram FR7:
+// "Deteksi & Kirim Pengingat", bersama App\Support\Pengingat. Menampilkan notifikasi tersimpan, menandai dibaca, dan membuka halaman terkait.
+// Pengingat otomatis dibuat oleh App\Support\Pengingat saat mahasiswa membuka aplikasi (lihat AppServiceProvider).
 class NotifikasiController extends Controller
 {
     public function index()
     {
-        $pengaturan = PengaturanNotifikasi::where('user_id', Auth::id())->orderBy('waktu')->get();
+        // Composer layout baru jalan setelah daftar diambil, jadi pengingat hari ini dibuat di sini dulu
+        Pengingat::simpanSebagaiNotifikasi(Auth::user());
 
-        return view('Notifikasi.index', compact('pengaturan'));
+        $notifikasi = Notifikasi::where('user_id', Auth::id())->latest()->latest('id')->paginate(20);
+
+        return view('Notifikasi.index', compact('notifikasi'));
     }
 
-    public function store(Request $request)
+    // Klik notifikasi: tandai dibaca lalu buka halaman terkait
+    public function buka(int $id)
     {
-        $data = $request->validate([
-            'jenis_pengingat' => 'required|string|max:100',
-            'waktu' => 'required|date_format:H:i',
-        ]);
-        $data['waktu'] .= ':00';
+        $notif = $this->milikku($id);
+        $notif->tandaiDibaca();
 
-        PengaturanNotifikasi::create($data + ['user_id' => Auth::id(), 'metode' => 'Pop-up', 'status' => 'Aktif']);
-
-        return back()->with('success', 'Pengingat ditambahkan.');
+        return $notif->url ? redirect($notif->url) : redirect()->route('notifikasi.pusat');
     }
 
-    public function toggle(int $id)
+    public function baca(int $id)
     {
-        $item = $this->milikku($id);
-        $item->update(['status' => $item->status === 'Aktif' ? 'Nonaktif' : 'Aktif']);
+        $this->milikku($id)->tandaiDibaca();
 
         return back();
     }
 
-    public function destroy(int $id)
+    public function bacaSemua()
     {
-        $this->milikku($id)->delete();
+        Notifikasi::where('user_id', Auth::id())->belumDibaca()->update(['dibaca_pada' => now()]);
 
-        return back()->with('success', 'Pengingat dihapus.');
+        return back()->with('success', 'Semua notifikasi ditandai sudah dibaca.');
     }
 
-    private function milikku(int $id): PengaturanNotifikasi
+    private function milikku(int $id): Notifikasi
     {
-        return PengaturanNotifikasi::where('user_id', Auth::id())->findOrFail($id);
+        return Notifikasi::where('user_id', Auth::id())->findOrFail($id);
     }
 }

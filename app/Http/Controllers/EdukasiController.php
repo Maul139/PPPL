@@ -7,6 +7,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
+// FR8 Edukasi Gizi. Control object di sequence diagram FR8: "Simpan Konten", "Ambil Konten".
+// Ahli gizi mengelola konten edukasi, mahasiswa membaca dan menyimpan konten.
 class EdukasiController extends Controller
 {
     public function index(Request $request)

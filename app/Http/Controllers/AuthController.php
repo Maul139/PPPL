@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Auth;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 
+// FR1 Login. Control object di sequence diagram FR1: "Melakukan Autentikasi", "Validasi Kredensial & Peran".
+// Login per peran, registrasi, dan logout.
 class AuthController extends Controller
 {
     public function showRoleLogin($role)

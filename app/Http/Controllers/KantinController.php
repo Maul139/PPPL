@@ -6,6 +6,8 @@ use App\Models\MenuKantin;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
+// FR12 Menu Kantin (sisi kantin). Control object di sequence diagram FR12: "Input Menu".
+// Akun kantin menambah, mengubah, dan menghapus menu miliknya untuk diverifikasi ahli gizi.
 class KantinController extends Controller
 {
     public function index()
